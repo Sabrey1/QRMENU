@@ -12,7 +12,7 @@ from app.config import settings
 from app.models.users import User
 from app.schemas.auth import RegisterRequest
 from app.schemas.tenants import TenantCreate
-from app.services.tenants import add_for_owner
+from app.services.tenants import add_for_owner, require_account_access
 
 password_hash = PasswordHash.recommended()
 
@@ -52,6 +52,7 @@ def login(db: Session, email: str, password: str) -> str:
         raise HTTPException(status_code=401, detail="Invalid email or password", headers={"WWW-Authenticate": "Bearer"})
     if len(settings.secret_key) < 32:
         raise HTTPException(status_code=503, detail="Authentication signing key is not configured")
+    require_account_access(db, user)
     now = datetime.now(timezone.utc)
     return jwt.encode({"sub": str(user.id), "iat": now, "exp": now + timedelta(minutes=settings.access_token_expire_minutes)}, settings.secret_key, algorithm="HS256")
 
@@ -67,4 +68,5 @@ def user_from_token(db: Session, token: str) -> User:
     user = db.get(User, user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid or expired token", headers={"WWW-Authenticate": "Bearer"})
+    require_account_access(db, user)
     return user

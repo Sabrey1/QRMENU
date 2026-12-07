@@ -23,7 +23,8 @@ class Settings(BaseSettings):
     rate_limit_register_per_hour: int = Field(default=5, gt=0)
     serve_frontend: bool = False
     frontend_dist_dir: Path = BASE_DIR.parent / "frontend" / "dist"
-    enable_docs: bool = False
+    # enable_docs: bool = False
+    enable_docs: bool = True
     # Comma-separated CIDRs of reverse proxies whose forwarded headers are trusted.
     # Leave empty unless the app sits behind a proxy you control.
     trusted_proxy_ips: str = ""

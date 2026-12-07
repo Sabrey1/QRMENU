@@ -14,7 +14,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="QR Menu API",
         dependencies=[Depends(require_auth_for_writes)],
-        docs_url="/docs" if settings.enable_docs else None,
+        # docs_url="/docs" if settings.enable_docs else None,
         redoc_url="/redoc" if settings.enable_docs else None,
         openapi_url="/openapi.json" if settings.enable_docs else None,
     )
@@ -36,6 +36,8 @@ def create_app() -> FastAPI:
         if not (frontend_dist / "index.html").is_file() or not (frontend_dist / "assets").is_dir():
             raise RuntimeError("Frontend build missing; build frontend before enabling SERVE_FRONTEND")
         app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="frontend-assets")
+        if (frontend_dist / "fonts").is_dir():
+            app.mount("/fonts", StaticFiles(directory=frontend_dist / "fonts"), name="frontend-fonts")
 
     @app.get("/healthz", include_in_schema=False)
     def health():
@@ -51,6 +53,7 @@ def create_app() -> FastAPI:
         return {"message": "QR Menu API is running"}
 
     if serve_frontend:
+        @app.get("/register", include_in_schema=False)
         @app.get("/login", include_in_schema=False)
         @app.get("/admin", include_in_schema=False)
         @app.get("/admin/{path:path}", include_in_schema=False)

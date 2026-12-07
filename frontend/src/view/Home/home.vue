@@ -55,6 +55,10 @@ async function signIn(email, password) {
     return true
   } catch (cause) {
     const known = ['templateRateLimited', 'templateLoginFailed', 'templateNoAccess', 'templateRequestFailed']
+    if (cause instanceof ApiError && cause.status === 402) {
+      templateState.error = 'trialExpired'
+      return false
+    }
     templateState.error = cause instanceof ApiError && cause.status === 429 ? 'templateRateLimited' : (known.includes(cause.message) ? cause.message : 'templateRequestFailed')
     return false
   } finally {
@@ -124,7 +128,10 @@ async function loadMenu() {
   try {
     menu.value = await api.getMenu(slug)
   } catch (cause) {
-    error.value = cause instanceof TypeError ? 'connectionError' : (cause instanceof ApiError && cause.status === 404 ? 'notFound' : 'loadError')
+    menu.value = null
+    if (cause instanceof ApiError && cause.status === 402) error.value = 'trialExpired'
+    else if (cause instanceof ApiError && cause.status === 404) error.value = 'notFound'
+    else error.value = cause instanceof TypeError ? 'connectionError' : 'loadError'
   } finally {
     loading.value = false
   }

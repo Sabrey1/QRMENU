@@ -21,7 +21,6 @@ const { state: templateState, currentTemplate, hasMenu, signIn, signOut, saveTem
 const email = ref('')
 const password = ref('')
 const selectedTemplate = ref('default_template')
-const loginUrl = `/login${window.location.search}`
 
 function openSettings() {
   dropdown.value.open = false
@@ -98,7 +97,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
             </div>
           </details>
           <button class="open-settings" type="button" @click="openSettings">{{ $t('settings') }}</button>
-          <a class="login-link" :href="loginUrl">{{ $t('signIn') }}</a>
         </div>
       </details>
     </div>
@@ -177,8 +175,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
 .setting-label { display: block; margin: 0 0 7px; color: #374151; font-size: .875rem; font-weight: 600; }
 .settings-button:focus-visible, .font-slider:focus-visible { outline: 3px solid #d59d5e; outline-offset: 3px; }
 .open-settings { width: 100%; margin-top: 12px; padding: 10px; border: 0; border-radius: 6px; text-align: left; color: #374151; background: #f3f4f6; font: inherit; font-size: .875rem; cursor: pointer; }
-.login-link { display: block; margin-top: 8px; padding: 10px; border-radius: 6px; color: #285a42; font-size: .875rem; text-decoration: none; }
-.login-link:hover { background: #edf3ee; }
 .settings-dialog { position: fixed; inset: 0; margin: auto; width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; color: #1f2937; background: white; box-shadow: 0 15px 40px rgb(0 0 0 / 18%); }
 .settings-dialog::backdrop { background: rgb(0 0 0 / 40%); }
 .dialog-heading, .font-heading, .font-limits { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -258,8 +254,6 @@ html[data-theme='dark'] .sign-out { color: #d4ead9; background: #24352a; border-
 html[data-theme='dark'] .show-qr { color: #e3ebe3; background: #24352a; border-color: #72967b; }
 html[data-theme='dark'] .qr-display a { color: #b4e5be; }
 html[data-theme='dark'] .font-slider { accent-color: #92c79e; }
-html[data-theme='dark'] .login-link { color: #b4e5be; }
-html[data-theme='dark'] .login-link:hover { background: #334239; }
 html[data-theme='dark'] .layout-settings { border-color: #435449; }
 html[data-theme='dark'] .layout-settings p { color: #c0ccc2; }
 html[data-theme='dark'] .layout-settings input, html[data-theme='dark'] .layout-settings select, html[data-theme='dark'] .reset-layout { color: #edf1ed; background: #17211b; border-color: #526354; }

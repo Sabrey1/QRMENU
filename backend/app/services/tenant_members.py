@@ -4,13 +4,15 @@ from sqlalchemy.orm import Session
 
 from app.models.tenant_members import Tenant_Member
 from app.models.users import User
-from app.schemas.tenant_members import TenantMemberCreate, TenantMemberUpdate
+from app.schemas.tenant_members import TenantMemberCreate, TenantMemberListEntry, TenantMemberUpdate
 from app.services.common import commit
 from app.services.tenants import require_membership
 
 
 def require_owner(db: Session, tenant_id: int, user: User) -> None:
     require_membership(db, tenant_id, user)
+    if user.role == "developer":
+        return
     member = db.scalar(select(Tenant_Member).where(Tenant_Member.tenant_id == tenant_id, Tenant_Member.user_id == user.id))
     if member.role != "owner":
         raise HTTPException(status_code=403, detail="Tenant owner access required")
@@ -28,8 +30,14 @@ def validate_role(role: str) -> None:
         raise HTTPException(status_code=422, detail="Role must be admin or member")
 
 
-def list_for_tenant(db: Session, tenant_id: int) -> list[Tenant_Member]:
-    return list(db.scalars(select(Tenant_Member).where(Tenant_Member.tenant_id == tenant_id).order_by(Tenant_Member.id)))
+def list_for_tenant(db: Session, tenant_id: int) -> list[TenantMemberListEntry]:
+    query = (
+        select(Tenant_Member.__table__, User.name)
+        .join(User, Tenant_Member.user_id == User.id)
+        .where(Tenant_Member.tenant_id == tenant_id)
+        .order_by(Tenant_Member.id)
+    )
+    return [TenantMemberListEntry(**row) for row in db.execute(query).mappings()]
 
 
 def create(db: Session, tenant_id: int, data: TenantMemberCreate) -> Tenant_Member:

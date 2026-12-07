@@ -1,11 +1,35 @@
 <script setup>
-import { computed, onMounted, provide, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../../services/api-services'
 import { adminToken, adminUser, setAdminSession } from '../../services/admin-session'
 import '../../settings'
 
 const router = useRouter()
+const mobileLayout = window.matchMedia('(max-width: 760px)')
+const sidebarOpen = ref(!mobileLayout.matches)
+const isMobile = ref(mobileLayout.matches)
+const menuButton = ref(null)
+const closeButton = ref(null)
+async function toggleSidebar() {
+  sidebarOpen.value = !sidebarOpen.value
+  if (isMobile.value && sidebarOpen.value) {
+    await nextTick()
+    closeButton.value?.focus()
+  }
+}
+function resetSidebar(event) {
+  isMobile.value = event.matches
+  sidebarOpen.value = !event.matches
+}
+async function closeMobileSidebar() {
+  if (!isMobile.value || !sidebarOpen.value) return
+  sidebarOpen.value = false
+  await nextTick()
+  menuButton.value?.focus()
+}
+onMounted(() => mobileLayout.addEventListener('change', resetSidebar))
+onUnmounted(() => mobileLayout.removeEventListener('change', resetSidebar))
 const tenants = ref([])
 const selectedTenantId = ref('')
 const loadingTenants = ref(true)
@@ -41,26 +65,29 @@ onMounted(loadTenants)
 </script>
 
 <template>
-  <div class="admin-shell">
-    <aside class="sidebar" :aria-label="$t('adminNavigation')">
-      <RouterLink to="/admin/banner" class="brand"><span class="brand-mark">S</span><span>Sabrey <small>{{ $t('adminPanel') }}</small></span></RouterLink>
-      <p class="nav-heading">{{ $t('adminNavigation') }}</p>
+  <div class="admin-shell" @keydown.esc="closeMobileSidebar">
+    <div v-if="isMobile && sidebarOpen" class="drawer-backdrop" aria-hidden="true" @click="closeMobileSidebar"></div>
+    <aside v-show="sidebarOpen" id="admin-sidebar" class="sidebar" :role="isMobile ? 'dialog' : undefined" :aria-modal="isMobile && sidebarOpen || undefined" :aria-label="$t('adminNavigation')">
+      <button v-if="isMobile" ref="closeButton" type="button" class="drawer-close" :aria-label="$t('hideSidebar')" @click="closeMobileSidebar">×</button>
+      <RouterLink to="/admin/banner" class="brand" @click="closeMobileSidebar"><span class="brand-mark">{{ (selectedTenant?.name || adminUser?.name || "?").charAt(0).toUpperCase() }}</span><span>{{ selectedTenant?.name || adminUser?.name }} <small>{{ $t('adminPanel') }}</small></span></RouterLink>
       <nav class="navigation">
-        <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="link.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ $t(link.label) }}</RouterLink>
+        <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link" @click="closeMobileSidebar"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="link.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ $t(link.label) }}</RouterLink>
       </nav>
       <div class="sidebar-bottom">
-        <a class="view-menu" href="/">{{ $t('backToMenu') }}</a>
         <button class="sign-out" type="button" @click="signOut">{{ $t('signOut') }}</button>
       </div>
     </aside>
-    <div class="admin-main">
+    <div class="admin-main" :inert="isMobile && sidebarOpen">
       <header class="topbar">
         <div class="shop-picker">
-          <label for="admin-shop">{{ $t('adminCurrentShop') }}</label>
-          <select id="admin-shop" v-model="selectedTenantId" :disabled="loadingTenants || !tenants.length">
-            <option value="">{{ $t(loadingTenants ? 'adminLoading' : 'adminNoShops') }}</option>
+          <button ref="menuButton" class="sidebar-toggle" type="button" aria-controls="admin-sidebar" :aria-expanded="sidebarOpen" :aria-label="$t(sidebarOpen ? 'hideSidebar' : 'showSidebar')" @click="toggleSidebar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+          <span class="shop-label">{{ $t('adminCurrentShop') }}</span>
+          <select v-if="tenants.length > 1" v-model="selectedTenantId" class="shop-name shop-select" :aria-label="$t('adminCurrentShop')">
             <option v-for="tenant in tenants" :key="tenant.id" :value="String(tenant.id)">{{ tenant.name }}</option>
           </select>
+          <span v-else class="shop-name">{{ loadingTenants ? $t('adminLoading') : selectedTenant?.name || $t('adminNoShops') }}</span>
         </div>
         <div class="account"><span class="account-avatar">{{ (adminUser?.name || '?').charAt(0).toUpperCase() }}</span><span class="account-name">{{ adminUser?.name }}</span></div>
       </header>
@@ -75,21 +102,32 @@ onMounted(loadTenants)
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; color: white; font-size: 1.12rem; font-weight: 750; text-decoration: none; }
 .brand small { display: block; color: #a7c2af; font-size: .7rem; font-weight: 500; }
 .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #c9e6cd; color: #22513a; font-size: 1.15rem; }
-.nav-heading { margin: 42px 10px 12px; color: #9bb9a4; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.navigation { display: grid; gap: 4px; }
+.navigation { margin-top: 24px; display: grid; gap: 4px; }
 .nav-link { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 8px; color: #c7d9cc; font-size: .9rem; text-decoration: none; white-space: nowrap; }
 .nav-link:hover, .nav-link.router-link-active { color: #fff; background: #315944; }
 .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
 .sidebar-bottom { display: grid; gap: 7px; margin-top: auto; }
-.view-menu, .sign-out { padding: 10px 12px; border: 0; border-radius: 7px; color: #d3e4d7; background: transparent; font: inherit; font-size: .875rem; text-align: left; text-decoration: none; cursor: pointer; }
-.view-menu:hover, .sign-out:hover { background: #315944; }
+.sign-out { padding: 10px 12px; border: 0; border-radius: 7px; color: #ff9999; background: transparent; font: inherit; font-size: .875rem; text-align: left; text-decoration: none; cursor: pointer; }
+.sign-out:hover, .sign-out:focus-visible { background: #512c30; }
 .admin-main { flex: 1; min-width: 0; }
 .topbar { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #e1e9e2; background: #fff; }
 .shop-picker { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.shop-picker label { color: #697970; font-size: .8rem; white-space: nowrap; }
-.shop-picker select { max-width: min(280px, 45vw); padding: 8px 30px 8px 10px; border: 1px solid #dbe4dc; border-radius: 8px; color: #263b2e; background: #fff; font: inherit; font-size: .875rem; }
+.sidebar-toggle { display:grid; place-items:center; flex:none; width:44px; height:44px; border:1px solid #bdcec2; border-radius:9px; background:#eff6f0; color:#244e34; cursor:pointer; }
+.sidebar-toggle:hover { background:#dfede2; }
+.sidebar-toggle:focus-visible { outline:3px solid #55966b; outline-offset:2px; }
+.shop-label { color: #697970; font-size: .8rem; white-space: nowrap; }
+.shop-name { color: #263b2e; font-size: .875rem; font-weight: 600; }
+.shop-select { min-width:0; max-width:220px; padding:8px; border:1px solid #bdcec2; border-radius:8px; background:transparent; font-family:inherit; }
 .account { display: flex; align-items: center; gap: 9px; font-size: .875rem; font-weight: 600; }
 .account-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #315d40; background: #e5f2e7; }
 .content { max-width: 1500px; margin: 0 auto; padding: 36px 32px 64px; }
-@media (max-width: 760px) { .admin-shell { display: block; } .sidebar { position: static; width: 100%; height: auto; padding: 16px; } .nav-heading { margin: 20px 4px 8px; } .navigation { display: flex; overflow-x: auto; } .nav-link { flex-shrink: 0; } .sidebar-bottom { display: flex; margin-top: 10px; } .topbar { padding: 12px 16px; } .content { padding: 26px 16px 48px; } .account-name { display: none; } }
+@media (max-width: 760px) {
+  .drawer-backdrop { position:fixed; inset:0; z-index:40; background:rgb(9 25 17 / 48%); touch-action:none; }
+  .sidebar { position:fixed; inset:0 auto 0 0; z-index:41; width:min(290px, 85vw); overflow-y:auto; overscroll-behavior:contain; box-shadow:6px 0 24px #10221933; }
+  .brand { padding-right:42px; overflow-wrap:anywhere; }
+  .drawer-close { position:absolute; top:16px; right:10px; width:44px; height:44px; color:white; background:transparent; border:0; font-size:1.6rem; cursor:pointer; }
+  .topbar { padding:12px 16px; }
+  .content { padding:26px 16px 48px; }
+  .account-name { display:none; }
+}
 </style>

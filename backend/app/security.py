@@ -100,6 +100,15 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             headers["Content-Security-Policy"] = (
                 settings.frontend_csp if content_type.startswith("text/html") else API_CSP
             )
+            if content_type.startswith("text/html") and request.url.path in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
+                headers["Content-Security-Policy"] = (
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+                    "font-src 'self' https://fonts.gstatic.com; "
+                    "img-src 'self' data: https://fastapi.tiangolo.com; "
+                    "connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'"
+                )
 
         if request.url.path in AUTH_PATHS:
             headers["Cache-Control"] = "no-store"
