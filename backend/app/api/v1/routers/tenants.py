@@ -4,6 +4,13 @@ from qrcode.image.svg import SvgPathFillImage
 
 from app.dependencies import CurrentUser, Db
 from app.schemas.tenants import TenantCreate, TenantRead, TenantUpdate
+from sqlalchemy import delete
+from app.models.banners import Banner
+from app.models.categories import Category
+from app.models.menu_items import Menu_Items
+from app.models.tenant_members import Tenant_Member
+from app.services.common import commit
+from app.services.tenant_members import require_owner
 from app.services import tenants
 
 router = APIRouter(prefix="/api/tenants", tags=["Tenants"])
@@ -37,3 +44,14 @@ def get_menu_qr_code(tenant_id: int, db: Db, user: CurrentUser):
 @router.patch("/{tenant_id}", response_model=TenantRead)
 def update_tenant(tenant_id: int, data: TenantUpdate, db: Db, user: CurrentUser):
     return tenants.update(db, tenants.require_membership(db, tenant_id, user, manage=True), data)
+
+
+@router.delete("/{tenant_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_tenant(tenant_id: int, db: Db, user: CurrentUser):
+    require_owner(db, tenant_id, user)
+    tenant = tenants.require_membership(db, tenant_id, user)
+    for model in (Menu_Items, Category, Banner, Tenant_Member):
+        db.execute(delete(model).where(model.tenant_id == tenant_id))
+    db.delete(tenant)
+    commit(db)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

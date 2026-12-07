@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Response, status
 
 from app.dependencies import CurrentUser, Db
-from app.schemas.tenant_members import TenantMemberCreate, TenantMemberRead, TenantMemberUpdate
+from app.schemas.tenant_members import TenantMemberCreate, TenantMemberListEntry, TenantMemberRead, TenantMemberUpdate
 from app.services import tenant_members
 
 router = APIRouter(prefix="/api/tenants/{tenant_id}/members", tags=["Tenant members"])
 
 
-@router.get("", response_model=list[TenantMemberRead])
+@router.get("", response_model=list[TenantMemberListEntry])
 def list_members(tenant_id: int, db: Db, user: CurrentUser):
     tenant_members.require_owner(db, tenant_id, user)
     return tenant_members.list_for_tenant(db, tenant_id)

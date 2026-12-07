@@ -17,6 +17,7 @@ from sqlalchemy.pool import StaticPool
 from app.config import settings
 from app.database import Base, get_db
 from app.models.users import User
+from app.models.tenants import Tenant
 from app.schemas.auth import RegisterRequest
 from app.services import auth
 from bootstrap_user import bootstrap_first_user
@@ -92,6 +93,22 @@ class ApiTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already contains a user"):
                 bootstrap_first_user(session, RegisterRequest(name="Other", email="other@example.com", password="password123"))
 
+    def test_trial_expiry_and_paid_access(self):
+        credentials = {"email": "trial@example.com", "password": "password123"}
+        _, headers = self.register_and_login(credentials["email"])
+        tenant = self.client.get("/api/tenants", headers=headers).json()[0]
+        past = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)
+        with self.engine.begin() as connection:
+            connection.execute(Tenant.__table__.update().where(Tenant.id == tenant["id"]).values(trial_ends_at=past, paid_until=past))
+        menu_url = "/api/public/menus/" + tenant["slug"]
+        self.assertEqual(self.client.post("/api/auth/login", json=credentials).status_code, 402)
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 402)
+        self.assertEqual(self.client.get(menu_url).status_code, 402)
+        with self.engine.begin() as connection:
+            connection.execute(Tenant.__table__.update().where(Tenant.id == tenant["id"]).values(paid_until=past + timedelta(days=2)))
+        self.assertEqual(self.client.post("/api/auth/login", json=credentials).status_code, 200)
+        self.assertEqual(self.client.get(menu_url).status_code, 200)
+
     def test_tenant_menu_and_public_visibility(self):
         _, owner = self.register_and_login("owner@example.com")
         self.assertEqual(self.client.get("/api/tenants").status_code, 401)
@@ -99,6 +116,9 @@ class ApiTests(unittest.TestCase):
         tenant = self.client.post("/api/tenants", headers=owner, json={"name": "Shop", "slug": "shop", "currency_code": "THB"})
         self.assertEqual(tenant.status_code, 201, tenant.text)
         tenant_id = tenant.json()["id"]
+        start = datetime.fromisoformat(tenant.json()["trial_started_at"])
+        end = datetime.fromisoformat(tenant.json()["trial_ends_at"])
+        self.assertEqual(end - start, timedelta(days=7))
         self.assertEqual(tenant.json()["display_template"], "default_template")
         base = f"/api/tenants/{tenant_id}"
         category = self.client.post(base + "/categories", headers=owner, json={"tenant_id": tenant_id, "name": "Drinks"})

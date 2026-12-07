@@ -28,6 +28,22 @@ export async function apiRequest(path, { method = 'GET', token, body, responseTy
   return responseType === 'blob' ? response.blob() : response.json()
 }
 
+export async function transferExcel(tenantId, kind, action, token, file) {
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const url = API_BASE + '/tenants/' + encodeURIComponent(tenantId) + '/excel/' + kind
+  const headers = { Authorization: 'Bearer ' + token }
+  if (file) headers['Content-Type'] = mime
+  const response = await fetch(url + (action === 'template' ? '?template=true' : ''), {
+    method: file ? 'POST' : 'GET', headers, body: file,
+  })
+  if (!response.ok) {
+    const error = new ApiError(response.status)
+    error.detail = (await response.json().catch(() => ({}))).detail
+    throw error
+  }
+  return file ? response.json() : response.blob()
+}
+
 export const api = {
   getMenu(slug) {
     return apiRequest(slug ? `/public/menus/${encodeURIComponent(slug)}` : '/public/menu')

@@ -1,26 +1,71 @@
 <script setup>
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, ApiError } from '../../services/api-services'
+import { api, apiRequest, ApiError, transferExcel } from '../../services/api-services'
 import { adminToken, adminUser } from '../../services/admin-session'
+import categoryTemplate from '../../assets/templates/categories-template.xlsx?url'
+import menuItemTemplate from '../../assets/templates/menu-items-template.xlsx?url'
 
 const props = defineProps({ kind: { type: String, required: true } })
+const openActions = ref(null)
+const actionsPosition = ref({})
+const actionTrigger = ref(null)
+function toggleActions(row, event) {
+  actionTrigger.value = event.currentTarget
+  const rect = event.currentTarget.getBoundingClientRect()
+  actionsPosition.value = {
+    left: Math.max(8, Math.min(rect.right - 144, window.innerWidth - 152)) + 'px',
+    top: Math.max(8, rect.bottom + 120 > window.innerHeight ? rect.top - 116 : rect.bottom + 6) + 'px',
+  }
+  openActions.value = openActions.value === row.id ? null : row.id
+}
+function closeActions() { openActions.value = null }
+function closeOutsideActions(event) {
+  if (!event.target.closest('.row-actions, .mobile-action-popup')) openActions.value = null
+}
+onMounted(() => {
+  document.addEventListener('click', closeOutsideActions)
+  window.addEventListener('scroll', closeActions, true)
+  window.addEventListener('resize', closeActions)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', closeOutsideActions)
+  window.removeEventListener('scroll', closeActions, true)
+  window.removeEventListener('resize', closeActions)
+})
 const { t } = useI18n()
 const { tenants, selectedTenantId, loadingTenants, tenantError, loadTenants, signOut } = inject('adminContext')
 const definitions = {
   banners: { title: 'adminBanners', description: 'adminBannersHelp', fetch: api.listBanners, columns: [['image_url', 'adminImage', 'image'], ['alt_text', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   categories: { title: 'adminCategories', description: 'adminCategoriesHelp', fetch: api.listCategories, columns: [['name', 'adminName'], ['description', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
-  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
+  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryName'], ['price', 'adminPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
   shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['is_published', 'adminPublished', 'status']] },
-  members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['user_id', 'adminUserId'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
+  members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['name', 'adminName'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
   account: { title: 'adminAccount', description: 'adminAccountHelp', columns: [['name', 'adminName'], ['email', 'email'], ['is_active', 'adminStatus', 'status'], ['created_at', 'adminJoined', 'date']] },
 }
 const definition = computed(() => definitions[props.kind])
 const rows = ref([])
+const categories = ref([])
 const loading = ref(false)
 const error = ref('')
 const attempt = ref(0)
 const displayRows = computed(() => props.kind === 'shops' ? tenants.value : props.kind === 'account' ? (adminUser.value ? [adminUser.value] : []) : rows.value)
+const categoryNames = computed(() => new Map(categories.value.map(category => [String(category.id), category.name])))
+const query = ref('')
+const searchable = computed(() => ['members', 'shops', 'items', 'categories'].includes(props.kind))
+const filteredRows = computed(() => {
+  const term = query.value.trim().normalize().toLowerCase()
+  if (!term || !searchable.value) return displayRows.value
+  return displayRows.value.filter(row => {
+    const values = definition.value.columns
+      .filter(([, , type]) => type !== 'image')
+      .map(([key, , type]) => format(row[key], type, key))
+    if (props.kind === 'items') values.push(row.description)
+    return values.some(value => String(value ?? '').normalize().toLowerCase().includes(term))
+  })
+})
+watch([() => props.kind, selectedTenantId], () => { query.value = ''; openActions.value = null })
+watch(query, () => { openActions.value = null })
 const displayLoading = computed(() => props.kind === 'shops' ? loadingTenants.value : loading.value)
 const displayError = computed(() => props.kind === 'shops' ? tenantError.value : error.value)
 function retry() { if (props.kind === 'shops' || tenantError.value) loadTenants(); else attempt.value++ }
@@ -28,20 +73,130 @@ watch([() => props.kind, selectedTenantId, attempt], async ([kind, tenantId], _o
   let active = true
   onCleanup(() => { active = false })
   rows.value = []
+  categories.value = []
   error.value = ''
   const fetchRows = definitions[kind].fetch
   if (!fetchRows || !tenantId) { loading.value = false; return }
   loading.value = true
   try {
-    const result = await fetchRows(tenantId, adminToken.value)
-    if (active) rows.value = result
+    const [result, categoryResult] = await Promise.all([
+      fetchRows(tenantId, adminToken.value),
+      kind === 'items' ? api.listCategories(tenantId, adminToken.value) : Promise.resolve([])
+    ])
+    if (active) {
+      rows.value = kind === 'members' ? result.map(member =>
+        member.name == null && member.user_id === adminUser.value?.id
+          ? { ...member, name: adminUser.value.name }
+          : member
+      ) : result
+      categories.value = categoryResult
+    }
   } catch (cause) {
     if (!active) return
     if (cause instanceof ApiError && cause.status === 401) { signOut(); return }
     error.value = cause instanceof ApiError && cause.status === 403 ? 'adminNoPermission' : 'adminLoadError'
   } finally { if (active) loading.value = false }
 }, { immediate: true })
-function format(value, type) {
+const dialog = ref(null)
+const fileInput = ref(null)
+const transferring = ref(false)
+const excelMessage = ref('')
+async function excel(action, file) {
+  if (transferring.value || (action === 'import' && !file)) return
+  transferring.value = true
+  excelMessage.value = ''
+  const kind = props.kind === 'items' ? 'menu-items' : 'categories'
+  try {
+    if (action === 'export') {
+      const tenantId = selectedTenantId.value
+      const token = adminToken.value
+      const { exportCategories, exportMenuItems } = await import('../../services/excel-export')
+      if (kind === 'menu-items') {
+        const [items, categories] = await Promise.all([
+          api.listMenuItems(tenantId, token),
+          api.listCategories(tenantId, token),
+        ])
+        await exportMenuItems(items, categories)
+      } else {
+        await exportCategories(await api.listCategories(tenantId, token))
+      }
+    } else if (file) {
+      const result = await transferExcel(selectedTenantId.value, kind, action, adminToken.value, file)
+      excelMessage.value = t('excelImported', { count: result.count })
+      retry()
+    }
+  } catch (cause) {
+    if (cause.status === 401) signOut()
+    else excelMessage.value = typeof cause.detail === 'string' ? cause.detail : t('adminLoadError')
+  } finally {
+    transferring.value = false
+    if (fileInput.value) fileInput.value.value = ''
+  }
+}
+const editor = ref(null)
+const categoryHint = ref('chooseCategory')
+const editingId = ref(null)
+const saving = ref(false)
+const message = ref('')
+const editable = computed(() => props.kind !== 'account')
+const fields = computed(() => {
+  if (props.kind === 'members') {
+    const role = ['role', 'adminRole']
+    return editingId.value ? [role] : [['user_id', 'adminUserId'], role]
+  }
+  const columns = definition.value.columns.filter(([key]) => key !== 'created_at')
+  return props.kind === 'items' ? [...columns, ['description', 'adminDescription'], ['sort_order', 'adminOrder']] : columns
+})
+async function startEdit(row = {}) {
+  openActions.value = null
+  message.value = ''
+  editingId.value = row.id || null
+  const defaults = { currency_code: 'KHR', display_template: 'default_template', role: 'member', sort_order: 0 }
+  editor.value = Object.fromEntries(fields.value.map(([key,,type]) => [key, row[key] ?? defaults[key] ?? (type === 'status' ? true : '')]))
+  await nextTick()
+  dialog.value.showModal()
+  if (props.kind !== 'items') return
+  const form = editor.value
+  categories.value = []
+  categoryHint.value = 'adminLoading'
+  try {
+    const result = await api.listCategories(selectedTenantId.value, adminToken.value)
+    if (editor.value !== form) return
+    categories.value = result
+    categoryHint.value = result.length ? 'chooseCategory' : 'createCategoryFirst'
+  } catch (cause) {
+    if (editor.value !== form) return
+    if (cause.status === 401) signOut()
+    else categoryHint.value = 'adminLoadError'
+  }
+}
+async function mutate(rowToDelete) {
+  openActions.value = null
+  if (saving.value) return
+  const kind = props.kind
+  if (rowToDelete && !window.confirm(t(kind === 'shops' ? 'deleteShopPrompt' : 'deletePrompt') + ' ' + (rowToDelete.name || '#' + rowToDelete.id))) return
+  saving.value = true
+  message.value = ''
+  try {
+    const id = rowToDelete?.id || editingId.value
+    const resource = kind === 'items' ? 'menu-items' : kind
+    const base = kind === 'shops' ? '/tenants' : '/tenants/' + selectedTenantId.value + '/' + resource
+    const body = rowToDelete ? undefined : { ...editor.value }
+    if (body && !id && ['categories', 'items', 'members'].includes(kind)) body.tenant_id = Number(selectedTenantId.value)
+    if (body && kind === 'shops' && !body.slug) delete body.slug
+    await apiRequest(base + (id ? '/' + id : ''), { method: rowToDelete ? 'DELETE' : id ? 'PATCH' : 'POST', token: adminToken.value, body })
+    dialog.value.close()
+    editingId.value = null
+    retry()
+  } catch (cause) {
+    if (cause.status === 401) signOut()
+    else message.value = t(cause.status === 403 ? 'adminNoPermission' : 'adminWriteError')
+  } finally { saving.value = false }
+}
+function format(value, type, key) {
+  if (props.kind === 'items' && key === 'category_id') {
+    return categoryNames.value.get(String(value)) || '—'
+  }
   if (type === 'status') return t(value ? 'adminYes' : 'adminNo')
   if (type === 'date' && value) return new Date(value).toLocaleDateString()
   return value === null || value === undefined || value === '' ? '—' : value
@@ -50,27 +205,160 @@ function format(value, type) {
 
 <template>
   <section class="list-page">
-    <header class="page-heading"><div><p class="eyebrow">{{ $t('adminPanel') }}</p><h1>{{ $t(definition.title) }}</h1><p class="description">{{ $t(definition.description) }}</p></div></header>
+    <p v-if="message && !editor" role="alert">{{ message }}</p>
+    <dialog ref="dialog" aria-labelledby="editor-heading" @cancel="saving && $event.preventDefault()" @close="editor = null; message = ''">
+      <header class="editor-head"><h2 id="editor-heading">{{ $t(editingId ? 'adminEdit' : 'adminAdd') }} · {{ $t(definition.title) }}</h2></header>
+      <p v-if="message" role="alert">{{ message }}</p>
+    <form v-if="editor" class="editor" @submit.prevent="mutate()">
+      <label v-for="[key,label,type] in fields" :key="key" :class="{ wide: ['name', 'description', 'image_url', 'alt_text'].includes(key), toggle: type === 'status' }">{{ $t(key === 'category_id' ? 'itemCategory' : label) }}
+        <input v-if="type === 'status'" v-model="editor[key]" type="checkbox">
+        <select v-else-if="key === 'category_id'" v-model="editor.category_id" required :disabled="!categories.length">
+          <option disabled value="">{{ $t(categoryHint) }}</option>
+          <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
+        </select>
+        <textarea v-else-if="key === 'description'" v-model="editor[key]" rows="3" maxlength="500"></textarea>
+        <select v-else-if="key === 'role'" v-model="editor[key]"><option>admin</option><option>member</option></select>
+        <input v-else v-model="editor[key]" :type="['sort_order','user_id','category_id','price'].includes(key) ? 'number' : key === 'image_url' ? 'url' : 'text'" :step="key === 'price' ? '0.01' : '1'" :required="['name','user_id','price','category_id','currency_code','display_template'].includes(key) || (kind === 'banners' && key === 'image_url')">
+      </label>
+      <footer class="editor-actions">
+        <button type="button" :disabled="saving" @click="dialog.close()">{{ $t('adminCancel') }}</button>
+        <button class="save" :disabled="saving || (kind === 'items' && !categories.length)">{{ $t(saving ? 'pleaseWait' : 'adminSave') }}</button>
+      </footer>
+    </form>
+    </dialog>
+    <div v-if="['categories','items'].includes(kind) && selectedTenantId" class="excel-tools">
+      <button type="button" class="excel-action import" :disabled="transferring" @click="fileInput.click()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+        {{ $t('excelImport') }}
+      </button>
+      <button type="button" class="excel-action" :disabled="transferring" @click="excel('export')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        {{ $t('excelExport') }}
+      </button>
+      <a class="excel-action template" :href="kind === 'items' ? menuItemTemplate : categoryTemplate" :download="kind === 'items' ? 'menu-items-template.xlsx' : 'categories-template.xlsx'" @click="excelMessage = ''">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h8m-4-4v7"/></svg>
+        {{ $t('excelTemplate') }}
+      </a>
+      <input ref="fileInput" type="file" accept=".xlsx" hidden @change="excel('import', $event.target.files[0])">
+      <span role="status">{{ transferring ? $t('pleaseWait') : excelMessage }}</span>
+    </div>
     <div class="list-card">
-      <div class="list-heading"><h2>{{ $t(definition.title) }}</h2><span v-if="!displayLoading && !displayError" class="count">{{ displayRows.length }}</span></div>
+      <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t('adminAdd') }}</button></div>
+      <div v-if="searchable && (kind === 'shops' || selectedTenantId)" class="list-search">
+        <input v-model="query" type="search" :aria-label="$t('adminSearchList', { list: $t(definition.title) })" :placeholder="$t('adminSearchList', { list: $t(definition.title) })">
+      </div>
       <div v-if="displayLoading || (definition.fetch && loadingTenants)" class="state" role="status">{{ $t('adminLoading') }}</div>
       <div v-else-if="displayError || (definition.fetch && tenantError)" class="state" role="alert"><p>{{ $t(displayError || tenantError) }}</p><button type="button" @click="retry">{{ $t('tryAgain') }}</button></div>
       <div v-else-if="definition.fetch && !selectedTenantId" class="state">{{ $t('adminNoShops') }}</div>
       <div v-else-if="!displayRows.length" class="state">{{ $t('adminEmpty') }}</div>
-      <div v-else class="table-wrap"><table><thead><tr><th v-for="column in definition.columns" :key="column[0]" scope="col">{{ $t(column[1]) }}</th></tr></thead><tbody><tr v-for="row in displayRows" :key="row.id"><td v-for="column in definition.columns" :key="column[0]">
+      <div v-else-if="!filteredRows.length" class="state" role="status">{{ $t('noResults', { query: query.trim() }) }}</div>
+      <div v-else class="table-wrap"><table><thead><tr><th v-for="column in definition.columns" :key="column[0]" :class="{ 'category-mobile-hidden': kind === 'categories' && ['description', 'sort_order'].includes(column[0]) }" scope="col">{{ $t(column[1]) }}</th><th v-if="editable"></th></tr></thead><tbody><tr v-for="row in filteredRows" :key="row.id"><td v-for="column in definition.columns" :key="column[0]" :class="{ 'category-mobile-hidden': kind === 'categories' && ['description', 'sort_order'].includes(column[0]) }">
         <img v-if="column[2] === 'image' && row[column[0]]" class="thumbnail" :src="row[column[0]]" :alt="row.alt_text || row.name || ''" loading="lazy" />
         <span v-else-if="column[2] === 'status'" class="badge" :class="{ muted: !row[column[0]] }">{{ format(row[column[0]], column[2]) }}</span>
-        <span v-else>{{ format(row[column[0]], column[2]) }}</span>
+        <span v-else>{{ format(row[column[0]], column[2], column[0]) }}</span>
+      </td><td v-if="editable" class="action-cell">
+        <div v-if="row.role !== 'owner'" class="row-actions" @keydown.esc="openActions = null; $event.currentTarget.querySelector('.actions-toggle').focus()">
+          <button type="button" class="actions-toggle" :aria-label="$t('adminRowActions', { name: row.name || row.alt_text || row.id })" :aria-expanded="openActions === row.id" @click="toggleActions(row, $event)">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="4" r="1.75"/><circle cx="10" cy="10" r="1.75"/><circle cx="10" cy="16" r="1.75"/></svg>
+          </button>
+          <div class="action-options">
+            <button :disabled="saving" @click="startEdit(row)">{{ $t('adminEdit') }}</button>
+            <button class="delete-button" :disabled="saving" @click="mutate(row)">{{ $t('adminDelete') }}</button>
+          </div>
+          <Teleport to="body">
+            <div v-if="openActions === row.id" class="mobile-action-popup" :style="actionsPosition" @keydown.esc="closeActions(); actionTrigger?.focus()">
+              <button type="button" :disabled="saving" @click="startEdit(row)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7l-4-4L4 15z"/></svg>
+                {{ $t('adminEdit') }}
+              </button>
+              <button type="button" class="popup-delete" :disabled="saving" @click="mutate(row)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+                {{ $t('adminDelete') }}
+              </button>
+            </div>
+          </Teleport>
+        </div>
       </td></tr></tbody></table></div>
     </div>
   </section>
 </template>
 
 <style scoped>
+.actions-toggle { display:none; }
+.action-options { display:flex; gap:4px; }
+.mobile-action-popup { display:none; }
+@media (max-width:760px) {
+  .table-wrap table:has(.thumbnail) { min-width:620px; }
+  .table-wrap td { overflow-wrap:normal; }
+  .table-wrap table:has(.thumbnail) td:nth-child(2) { min-width:140px; }
+  .mobile-action-popup { display:grid; position:fixed; z-index:100; width:144px; padding:5px; border:1px solid #dce6df; border-radius:12px; background:white; box-shadow:0 8px 28px #183a2929; }
+  .mobile-action-popup button { display:flex; align-items:center; gap:10px; min-height:44px; padding:10px; border:0; border-radius:7px; background:transparent; color:#244e34; font:inherit; font-size:.875rem; text-align:left; cursor:pointer; }
+  .mobile-action-popup button:hover { background:#edf5ef; }
+  .mobile-action-popup .popup-delete { color:#b12c38; }
+  .mobile-action-popup .popup-delete:hover { background:#fff1f2; }
+  .mobile-action-popup svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  :global(:root[data-theme='dark']) .mobile-action-popup { background:#18211b; border-color:#425449; }
+  :global(:root[data-theme='dark']) .mobile-action-popup button { color:#d9e9dd; }
+  .category-mobile-hidden { display:none; }
+  .action-cell { position:sticky; right:0; background:inherit; padding:6px 8px; }
+  tbody tr { background:var(--action-row-bg, white); }
+  :global(:root[data-theme='dark']) .action-cell { background:#18211b; }
+  .row-actions { display:grid; justify-items:end; gap:4px; }
+  .row-actions .actions-toggle { display:grid; place-items:center; width:44px; height:44px; padding:0; background:transparent; border-color:transparent; color:inherit; }
+  .actions-toggle[aria-expanded="true"] { outline:1px solid #86a791; }
+  .action-options { display:none; }
+  .action-options.expanded { display:grid; position:fixed; z-index:30; width:144px; padding:6px; gap:4px; border:1px solid #d6e2d9; border-radius:12px; background:white; box-shadow:0 8px 28px #183a2933; }
+  .action-options button { min-height:44px; text-align:left; padding:10px 12px; }
+  :global(:root[data-theme='dark']) .action-options.expanded { background:#18211b; border-color:#425449; }
+}
+.list-search { padding:12px 22px; }
+.list-search input { width:min(100%, 24rem); padding:10px 14px; border:1px solid #bacbbf; border-radius:8px; background:transparent; color:inherit; font:inherit; }
+.list-search input:focus-visible { outline:2px solid #55966b; outline-offset:2px; }
+.excel-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; }
+.excel-tools .excel-action {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:44px; padding:8px 15px; border:1px solid #b5caba; border-radius:9px;
+  background:#fff; color:#244e34; font:inherit; font-size:.875rem; font-weight:600;
+  text-decoration:none; cursor:pointer;
+}
+.excel-tools .import { background:#285a42; border-color:#285a42; color:white; }
+.excel-tools .template { background:#edf5ef; border-color:transparent; }
+.excel-action svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.excel-tools .excel-action:hover:not(:disabled) { background:#e0ede3; border-color:#86a791; }
+.excel-tools .import:hover:not(:disabled) { background:#1d4531; }
+.excel-action:focus-visible { outline:3px solid #55966b; outline-offset:3px; }
+.excel-tools .excel-action:disabled { opacity:.55; cursor:wait; }
+.excel-tools [role="status"]:not(:empty) { flex-basis:100%; font-size:.875rem; }
+@media (max-width:480px) {
+  .excel-tools .excel-action { flex:1 1 8rem; }
+  .excel-tools .template { flex-basis:100%; }
+}
+dialog { width:min(580px,calc(100% - 28px)); max-height:90dvh; margin:auto; padding:0; border:0; border-radius:20px; background:#fff; color:#20382a; box-shadow:0 24px 90px #102b2455; }
+dialog::backdrop { background:rgb(12 29 22 / 55%); backdrop-filter:blur(3px); }
+.editor-head { padding:24px 28px; background:#193b2b; color:#fff; }
+.editor-head h2 { margin:0; font-size:1.4rem; font-weight:650; }
+dialog > p { margin:16px 28px 0; color:#913e30; }
+.editor { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:24px 28px 0; }
+.editor label { display:grid; align-content:start; gap:7px; color:#395344; font-size:.875rem; font-weight:600; }
+.editor .wide,.editor-actions { grid-column:1/-1; }
+.editor input,.editor select,.editor textarea { box-sizing:border-box; width:100%; min-width:0; padding:10px 12px; border:1px solid #bacbbf; border-radius:9px; background:white; color:#20382a; font:inherit; font-weight:400; }
+.editor textarea { resize:vertical; }
+.editor :focus-visible { outline:3px solid #86bc99; outline-offset:2px; }
+.editor .toggle { display:flex; align-items:center; justify-content:space-between; padding:12px; background:#f1f6f1; border-radius:9px; }
+.editor .toggle input { width:18px; height:18px; accent-color:#285a42; }
+.list-page button { border:1px solid #bccfc0; border-radius:6px; padding:8px; font:inherit; color:#244e34; background:#eff6f0; cursor:pointer; }
+.editor-actions { display:flex; justify-content:flex-end; gap:10px; padding:16px 28px; margin:6px -28px 0; border-top:1px solid #dee7df; background:#f8faf8; }
+.editor-actions button { padding:10px 20px; border-radius:9px; background:white; }
+.editor-actions .save { background:#285a42; color:white; border-color:#285a42; }
+.editor-actions button:disabled { opacity:.6; }
+@media(max-width:480px) { .editor { grid-template-columns:minmax(0,1fr); padding:20px 18px 0; } .editor-head { padding:18px; } .editor-actions { margin-inline:-18px; padding-inline:18px; } }
+.list-page .delete-button { color: #a51e2b; background: #fff1f2; border-color: #e8a8ae; }
+.list-page .delete-button:hover:not(:disabled), .list-page .delete-button:focus-visible { background: #a51e2b; border-color: #a51e2b; color: #fff; }
+.list-heading button { margin-left:auto; }
 .page-heading { margin-bottom: 28px; }.eyebrow { margin: 0 0 6px; color: #688977; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 h1 { margin: 0; color: #20382a; font-size: clamp(1.65rem, 3vw, 2rem); letter-spacing: -.03em; }.description { margin: 8px 0 0; color: #718178; line-height: 1.5; }
 .list-card { overflow: hidden; border: 1px solid #e0e9e1; border-radius: 13px; background: #fff; box-shadow: 0 4px 18px rgb(37 72 47 / 3%); }
-.list-heading { display: flex; align-items: center; gap: 10px; padding: 21px 22px; border-bottom: 1px solid #e9efea; }.list-heading h2 { margin: 0; font-size: 1rem; }.count { padding: 3px 8px; border-radius: 999px; color: #54745e; background: #eef5ef; font-size: .75rem; }
+.list-heading { display: flex; align-items: center; gap: 10px; padding: 21px 22px; border-bottom: 1px solid #e9efea; }.list-heading h1 { margin: 0; font-size: 1rem; }.count { padding: 3px 8px; border-radius: 999px; color: #54745e; background: #eef5ef; font-size: .75rem; }
 .table-wrap { overflow-x: auto; } table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; } th { padding: 13px 22px; color: #718178; background: #fafcf9; font-size: .75rem; font-weight: 650; white-space: nowrap; } td { max-width: 300px; padding: 15px 22px; border-top: 1px solid #edf1ed; color: #374b3e; overflow-wrap: anywhere; } .thumbnail { display: block; width: 64px; height: 48px; object-fit: contain; border-radius: 6px; background: #f2f5f1; }
 .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: #27623b; background: #eaf5ec; font-size: .75rem; font-weight: 600; }.badge.muted { color: #767d77; background: #f0f2f0; }
 .state { padding: 44px 24px; color: #77867b; text-align: center; }.state p { margin: 0 0 12px; }.state button { padding: 8px 14px; border: 1px solid #c5d7c9; border-radius: 6px; color: #285a42; background: #fff; cursor: pointer; }
