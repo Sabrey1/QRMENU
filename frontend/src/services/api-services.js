@@ -77,9 +77,9 @@ export const api = {
       method: 'PATCH', token, body: { display_template: displayTemplate },
     })
   },
-  generateTenantExpiry(tenantId, months, token) {
+  generateTenantExpiry(tenantId, expiry, token) {
     return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/generate-expire`, {
-      method: 'POST', token, body: { months },
+      method: 'POST', token, body: typeof expiry === 'number' ? { months: expiry } : expiry,
     })
   },
   getQrCode(tenantId, token) {

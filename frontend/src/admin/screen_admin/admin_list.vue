@@ -284,7 +284,7 @@ function format(value, type, key) {
           </button>
           <div class="action-options">
             <button :disabled="saving" @click="startEdit(row)">{{ $t('adminEdit') }}</button>
-            <button v-if="kind === 'shops' && adminUser?.role === 'developer'" :disabled="expiryBusy" @click="generateExpiry(row)">{{ $t('generateExpire') }}</button>
+            <button v-if="kind === 'shops' && adminUser?.role === 'developer' && !row.never_expires" :disabled="expiryBusy" @click="generateExpiry(row)">{{ $t('generateExpire') }}</button>
             <button class="delete-button" :disabled="saving" @click="mutate(row)">{{ $t('adminDelete') }}</button>
           </div>
           <Teleport to="body">
@@ -293,7 +293,7 @@ function format(value, type, key) {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7l-4-4L4 15z"/></svg>
                 {{ $t('adminEdit') }}
               </button>
-              <button v-if="kind === 'shops' && adminUser?.role === 'developer'" type="button" :disabled="expiryBusy" @click="generateExpiry(row)">
+              <button v-if="kind === 'shops' && adminUser?.role === 'developer' && !row.never_expires" type="button" :disabled="expiryBusy" @click="generateExpiry(row)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2m5-2a8 8 0 1 1-2.3-5.7M17 3v4h4"/></svg>
                 {{ $t('generateExpire') }}
               </button>

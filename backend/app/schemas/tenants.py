@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import re
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, model_validator
 
 from app.schemas.base import Schema, UpdateSchema
 
@@ -28,11 +28,21 @@ class TenantUpdate(UpdateSchema):
 
 
 class TenantExpiryGenerate(Schema):
-    months: int = Field(default=1, ge=1, le=24)
+    months: int | None = Field(default=None, ge=1, le=24)
+    expires_at: datetime | None = None
+    forever: bool = False
+
+    @model_validator(mode="after")
+    def require_one_expiry_option(self):
+        option_count = int(self.months is not None) + int(self.expires_at is not None) + int(self.forever)
+        if option_count != 1:
+            raise ValueError("Provide exactly one of months, expires_at, or forever")
+        return self
 
 
 class TenantRead(TenantCreate):
     id: int
+    never_expires: bool
     trial_started_at: datetime
     trial_ends_at: datetime
     paid_until: datetime
@@ -43,7 +53,7 @@ class TenantRead(TenantCreate):
     def access_status(self) -> str:
         access_until = max(self.trial_ends_at, self.paid_until)
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        return "active" if access_until > now else "expired"
+        return "active" if self.never_expires or access_until > now else "expired"
 
     @computed_field
     @property

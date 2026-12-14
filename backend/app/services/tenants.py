@@ -42,7 +42,7 @@ def generate_slug(db: Session, name: str) -> str:
 
 
 def has_access(tenant: Tenant, now: datetime) -> bool:
-    return max(tenant.trial_ends_at, tenant.paid_until) > now
+    return tenant.never_expires or max(tenant.trial_ends_at, tenant.paid_until) > now
 
 
 def trial_expired() -> HTTPException:
@@ -126,13 +126,29 @@ def update(db: Session, tenant: Tenant, data: TenantUpdate) -> Tenant:
 
 
 def generate_expire(db: Session, tenant: Tenant, data: TenantExpiryGenerate) -> Tenant:
+    if data.forever:
+        tenant.never_expires = True
+        commit(db)
+        db.refresh(tenant)
+        return tenant
+    if tenant.never_expires:
+        raise HTTPException(status_code=409, detail="This shop already has permanent access")
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     starts_from = max(now, tenant.trial_ends_at, tenant.paid_until)
-    month_index = starts_from.month - 1 + data.months
-    year = starts_from.year + month_index // 12
-    month = month_index % 12 + 1
-    day = min(starts_from.day, calendar.monthrange(year, month)[1])
-    tenant.paid_until = starts_from.replace(year=year, month=month, day=day)
+    if data.expires_at is not None:
+        expires_at = data.expires_at
+        if expires_at.tzinfo is not None:
+            expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+        if expires_at <= starts_from:
+            raise HTTPException(status_code=422, detail="Custom expiry must be later than the current access end date")
+        tenant.paid_until = expires_at
+    else:
+        month_index = starts_from.month - 1 + data.months
+        year = starts_from.year + month_index // 12
+        month = month_index % 12 + 1
+        day = min(starts_from.day, calendar.monthrange(year, month)[1])
+        tenant.paid_until = starts_from.replace(year=year, month=month, day=day)
+    tenant.never_expires = False
     commit(db)
     db.refresh(tenant)
     return tenant
