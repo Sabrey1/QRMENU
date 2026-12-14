@@ -165,7 +165,7 @@ button { padding: 11px 16px; border: 1px solid #285a42; border-radius: 6px; back
 .shop-form button { margin-top: 16px; }
 .state-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .secondary-button { background: #fff; color: #285a42; }
-@media (max-width: 640px) { .container { padding: 32px 20px 60px; } .item-list { grid-template-columns: repeat(min(var(--menu-columns, 1), 2), minmax(0, 1fr)); } .skeleton-items { grid-template-columns: 1fr; } .item-image, .item-avatar { width: min(60%, var(--menu-image-width, 76px)); height: var(--menu-image-height, 76px); } .skeleton-image { width: 76px; height: 76px; } }
+@media (max-width: 640px) { .container { padding: 32px 20px 60px; } .item-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .skeleton-items { grid-template-columns: 1fr; } .item-image, .item-avatar { width: min(60%, var(--menu-image-width, 76px)); height: var(--menu-image-height, 76px); } .skeleton-image { width: 76px; height: 76px; } }
 .cambodia-theme { color: #423526; background-color: #fcfaf6; background-image: url('../../../assets/khmer-pattern.svg'); background-repeat: repeat; background-size: 96px 96px; }
 .cambodia-theme .container { max-width: 1100px; padding-top: 0; }
 .cambodia-theme .skeleton-banner { margin-top: 20px; }
