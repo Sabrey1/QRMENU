@@ -6,6 +6,7 @@ import BannerList from '../admin/screen_admin/banner/banner_list.vue'
 import CategoryList from '../admin/screen_admin/category/category_list.vue'
 import MenuItemsList from '../admin/screen_admin/menu_items/menu_items_list.vue'
 import TenantList from '../admin/screen_admin/tenant/tenant_list.vue'
+import GenerateExpire from '../admin/screen_admin/tenant/generate_expire.vue'
 import TenantMemberList from '../admin/screen_admin/tenant_member/tenant_member_list.vue'
 import UserList from '../admin/screen_admin/user/user_list.vue'
 import AdminNotFound from '../admin/screen_admin/not_found.vue'
@@ -23,6 +24,7 @@ const router = createRouter({
       { path: 'category', component: CategoryList },
       { path: 'menu-items', alias: 'menu_items', component: MenuItemsList },
       { path: 'tenant', component: TenantList },
+      { path: 'generate-expire', component: GenerateExpire },
       { path: 'tenant-member', alias: 'tenant_member', component: TenantMemberList },
       { path: 'user', component: UserList },
       { path: ':pathMatch(.*)*', component: AdminNotFound },

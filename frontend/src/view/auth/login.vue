@@ -78,7 +78,19 @@ async function signIn() {
     </header>
 
     <section class="login-content" aria-labelledby="login-title">
-      <div class="auth-frame"><div class="auth-art" aria-hidden="true"><span>Sabrey Menu</span></div><div class="login-card">
+      <div class="auth-frame">
+        <div class="auth-art" aria-hidden="true">
+          <div class="art-brand"><span class="art-mark">S</span><span>Sabrey Menu</span></div>
+          <div class="art-preview">
+            <div class="preview-heading"><span></span><span></span></div>
+            <div class="preview-cover"></div>
+            <div class="preview-lines"><i></i><i></i><i></i></div>
+            <div class="preview-qr"></div>
+          </div>
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="art-caption">{{ $t('authTagline') }}</div>
+        </div>
+        <div class="login-card">
         <div class="card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg>
         </div>
@@ -112,7 +124,7 @@ async function signIn() {
         </form>
         <RouterLink class="back-link" :to="{ path: isRegister ? '/login' : '/register', query: route.query }">{{ $t(isRegister ? 'signIn' : 'registerTitle') }}</RouterLink>
         <a class="back-link" :href="menuUrl">{{ $t('backToMenu') }}</a>
-      </div>
+        </div>
       </div>
     </section>
   </main>
@@ -164,5 +176,117 @@ h1 { margin: 24px 0 8px; font-size: 1.75rem; line-height: 1.25; letter-spacing: 
   .login-header { height: 68px; padding: 0 20px; }
   .login-content { padding: 12px 16px; }
   .login-card { padding: 28px 24px; }
+}
+
+/* Auth page refresh: full-screen layout with a compact, responsive form. */
+.login-page {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 76px minmax(0, 1fr);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 18% 22%, #e4f0e6 0, transparent 35%), #f5f7f4;
+}
+.login-header { width: min(1160px, 100%); height: 76px; justify-content: flex-end; }
+.login-content { min-height: 0; padding: 18px 28px; }
+.auth-frame {
+  width: min(100%, 1040px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 460px);
+  align-items: stretch;
+  filter: drop-shadow(0 24px 54px rgb(31 60 41 / 10%));
+}
+.auth-art {
+  position: relative;
+  min-height: 640px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 38px;
+  border: 1px solid #315e43;
+  border-radius: 24px 0 0 24px;
+  color: #f1f7f1;
+  background: linear-gradient(145deg, #19432d, #2b6845 65%, #397450);
+}
+.art-brand { z-index: 1; display: flex; align-items: center; gap: 11px; font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; }
+.art-mark { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / 30%); border-radius: 12px; background: rgb(255 255 255 / 12%); }
+.art-caption { z-index: 1; font-size: 1rem; font-weight: 600; letter-spacing: .01em; }
+.art-preview {
+  position: absolute;
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  width: min(70%, 290px);
+  min-height: 340px;
+  padding: 22px;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 55px rgb(9 35 20 / 24%);
+}
+.preview-heading { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.preview-heading span:first-child { width: 42%; height: 9px; border-radius: 9px; background: #245c3b; }
+.preview-heading span:last-child { width: 20px; height: 20px; margin-top: -5px; border-radius: 50%; background: #e8f0e9; }
+.preview-cover { height: 126px; border-radius: 13px; background: linear-gradient(135deg, #e6d6b4, #c48d57 52%, #697d53); }
+.preview-lines { display: grid; gap: 9px; margin-top: 18px; }
+.preview-lines i { height: 8px; border-radius: 8px; background: #e7ece7; }
+.preview-lines i:first-child { width: 72%; background: #b8c9ba; }
+.preview-lines i:last-child { width: 54%; }
+.preview-qr { position: absolute; right: 22px; bottom: 19px; width: 48px; height: 48px; border: 5px solid white; outline: 1px solid #dfe7df; background: repeating-conic-gradient(#274f35 0 25%, #fff 0 50%) 0 / 9px 9px; }
+.art-orbit { position: absolute; border: 1px solid rgb(255 255 255 / 13%); border-radius: 50%; }
+.orbit-one { width: 520px; height: 520px; top: 12%; left: 13%; }
+.orbit-two { width: 680px; height: 680px; top: -2%; left: -2%; }
+.login-card {
+  width: 100%;
+  max-height: min(100%, 760px);
+  overflow-y: auto;
+  align-self: center;
+  padding: clamp(28px, 4vh, 42px);
+  border: 1px solid #e4eae4;
+  border-left: 0;
+  border-radius: 0 24px 24px 0;
+  box-shadow: none;
+}
+.card-icon { border-radius: 14px; }
+.intro { margin-bottom: 22px; }
+.login-form { gap: 15px; }
+.field { gap: 6px; }
+.field select, .field input { height: 46px; border-color: #d9e2da; background: #fbfcfb; transition: border-color .16s ease, box-shadow .16s ease, background .16s ease; }
+.field input:focus, .field select:focus { outline: none; border-color: #5b936b; background: white; box-shadow: 0 0 0 3px rgb(63 125 79 / 13%); }
+.submit-button { min-height: 46px; margin-top: 2px; background: linear-gradient(135deg, #2c7046, #245b39); box-shadow: 0 8px 18px rgb(35 93 56 / 17%); transition: transform .16s ease, box-shadow .16s ease; }
+.submit-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 11px 22px rgb(35 93 56 / 23%); }
+.back-link { margin-top: 16px; }
+@media (max-width: 760px) {
+  .login-page { grid-template-rows: 64px minmax(0, 1fr); }
+  .login-header { height: 64px; padding: 0 20px; }
+  .login-content { padding: 10px 18px 16px; }
+  .auth-frame { width: min(100%, 460px); display: block; filter: none; }
+  .auth-art { display: none; }
+  .login-card { max-height: 100%; padding: 28px clamp(22px, 7vw, 34px); border: 1px solid #e4eae4; border-radius: 22px; box-shadow: 0 18px 48px rgb(31 60 41 / 9%); }
+}
+@media (max-height: 760px) {
+  .auth-frame { width: min(100%, 460px); grid-template-columns: 1fr; }
+  .auth-art { display: none; }
+  .login-card { border: 1px solid #e4eae4; border-radius: 22px; box-shadow: 0 18px 48px rgb(31 60 41 / 9%); }
+  .login-card { padding-top: 22px; padding-bottom: 22px; }
+  .card-icon { width: 40px; height: 40px; }
+  h1 { margin-top: 14px; font-size: 1.55rem; }
+  .intro { margin-bottom: 14px; }
+  .login-form { gap: 10px; }
+  .field select, .field input { height: 42px; }
+  .submit-button { min-height: 42px; }
+  .back-link { margin-top: 10px; }
+}
+@media (max-height: 620px) {
+  .login-card { padding-top: 14px; padding-bottom: 14px; }
+  .card-icon { display: none; }
+  h1 { margin: 0 0 5px; }
+  .intro { margin-bottom: 10px; }
+  .login-form { gap: 8px; }
+  .field select, .field input { height: 38px; }
+  .submit-button { min-height: 38px; }
+  .back-link { margin-top: 7px; }
 }
 </style>

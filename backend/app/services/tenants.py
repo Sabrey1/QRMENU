@@ -1,5 +1,6 @@
 import re
 import unicodedata
+import calendar
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.tenants import Tenant
 from app.models.tenant_members import Tenant_Member
 from app.models.users import User
-from app.schemas.tenants import TenantCreate, TenantUpdate
+from app.schemas.tenants import TenantCreate, TenantExpiryGenerate, TenantUpdate
 from app.services.common import commit
 
 RESERVED_SLUGS = {"www", "api", "admin", "app", "mail", "ftp", "support"}
@@ -119,6 +120,19 @@ def update(db: Session, tenant: Tenant, data: TenantUpdate) -> Tenant:
         ensure_slug_available(db, values["slug"], tenant.id)
     for key, value in values.items():
         setattr(tenant, key, value)
+    commit(db)
+    db.refresh(tenant)
+    return tenant
+
+
+def generate_expire(db: Session, tenant: Tenant, data: TenantExpiryGenerate) -> Tenant:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    starts_from = max(now, tenant.trial_ends_at, tenant.paid_until)
+    month_index = starts_from.month - 1 + data.months
+    year = starts_from.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(starts_from.day, calendar.monthrange(year, month)[1])
+    tenant.paid_until = starts_from.replace(year=year, month=month, day=day)
     commit(db)
     db.refresh(tenant)
     return tenant

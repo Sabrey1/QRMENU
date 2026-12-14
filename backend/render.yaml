@@ -18,6 +18,8 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: EXPIRY_MANAGEMENT_TOKEN
+        sync: false
       - key: DB_HOST
         sync: false
       - key: DB_PORT

@@ -10,6 +10,22 @@ Install and start the API from this directory:
 
 Configure MySQL in `.env` using `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. Set `SECRET_KEY` to a random secret of at least 32 characters. Keep it private and stable across restarts; changing it invalidates existing tokens. `ACCESS_TOKEN_EXPIRE_MINUTES` defaults to 60.
 
+### Expiry management token
+
+The `generate_expire.py` utility creates a separate token that can call only the shop expiry endpoint. Generate one from the backend directory:
+
+```powershell
+.\.venv\Scripts\python.exe generate_expire.py --generate-token
+```
+
+Copy the token into the backend environment variable `EXPIRY_MANAGEMENT_TOKEN` (Render dashboard or local `backend/.env`) and restart/redeploy the API. Keep it secret. To extend a shop after verifying payment, run:
+
+```powershell
+.\.venv\Scripts\python.exe generate_expire.py --api-origin https://YOUR-API-HOST --tenant-id 1 --months 1
+```
+
+The command prompts for the token without displaying it, asks for confirmation, and reports the new expiry date. It does not save or print the token during renewal. The token is accepted only by `POST /v1/api/tenants/{tenant_id}/generate-expire`; it cannot access shop data or other API routes. Generate a replacement token with `--generate-token` and update `EXPIRY_MANAGEMENT_TOKEN` to revoke the previous one. `--months` accepts 1 through 24; if the shop has expired, the extension starts from the current UTC time.
+
 ### Aiven for MySQL
 
 1. In your Aiven service's **Overview → Connection information**, get the host, port, database, username and password, and download the project's **CA Certificate**. Aiven uses a service-specific port; use the value shown in the console rather than assuming 3306.

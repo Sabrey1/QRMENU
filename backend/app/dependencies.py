@@ -1,4 +1,5 @@
 from typing import Annotated
+import re
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -28,6 +29,8 @@ def require_auth_for_writes(
 ) -> None:
     """Require a valid user for mutations, except for obtaining a token."""
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return
+    if request.method == "POST" and re.fullmatch(r"/(?:v1/)?api/tenants/\d+/generate-expire", request.url.path):
         return
     if request.method == "POST" and request.url.path in {"/api/auth/login", "/v1/api/auth/login", "/api/auth/register", "/v1/api/auth/register"}:
         return

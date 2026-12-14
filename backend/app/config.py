@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     db_ssl_ca_pem: str = ""
     db_ssl_ca_file: Path | None = None
     secret_key: str = ""
+    expiry_management_token: str = ""
     access_token_expire_minutes: int = 60
     rate_limit_storage_url: str = "memory://"
     rate_limit_per_minute: int = Field(default=120, gt=0)

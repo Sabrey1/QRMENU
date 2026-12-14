@@ -35,7 +35,7 @@ const selectedTenantId = ref('')
 const loadingTenants = ref(true)
 const tenantError = ref('')
 const selectedTenant = computed(() => tenants.value.find((tenant) => String(tenant.id) === String(selectedTenantId.value)))
-const links = [
+const baseLinks = [
   { to: '/admin/banner', label: 'adminBanners', icon: 'M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M15 9h.01' },
   { to: '/admin/category', label: 'adminCategories', icon: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z' },
   { to: '/admin/menu-items', label: 'adminItems', icon: 'M5 6h14 M5 12h14 M5 18h14' },
@@ -43,6 +43,9 @@ const links = [
   { to: '/admin/tenant-member', label: 'adminMembers', icon: 'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M17 8a3 3 0 0 1 0 6 M20 20v-2a4 4 0 0 0-2-3.5' },
   { to: '/admin/user', label: 'adminAccount', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 20a8 8 0 0 1 16 0' },
 ]
+const links = computed(() => adminUser.value?.role === 'developer'
+  ? [...baseLinks, { to: '/admin/generate-expire', label: 'generateExpireTitle', icon: 'M12 7v5l3 2m5-2a8 8 0 1 1-2.3-5.7M17 3v4h4' }]
+  : baseLinks)
 function signOut() {
   setAdminSession('')
   router.replace('/login')

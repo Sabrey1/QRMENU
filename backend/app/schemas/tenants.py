@@ -27,6 +27,10 @@ class TenantUpdate(UpdateSchema):
     is_published: bool | None = None
 
 
+class TenantExpiryGenerate(Schema):
+    months: int = Field(default=1, ge=1, le=24)
+
+
 class TenantRead(TenantCreate):
     id: int
     trial_started_at: datetime

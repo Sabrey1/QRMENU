@@ -39,7 +39,7 @@ const definitions = {
   banners: { title: 'adminBanners', description: 'adminBannersHelp', fetch: api.listBanners, columns: [['image_url', 'adminImage', 'image'], ['alt_text', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   categories: { title: 'adminCategories', description: 'adminCategoriesHelp', fetch: api.listCategories, columns: [['name', 'adminName'], ['description', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
-  shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['is_published', 'adminPublished', 'status']] },
+  shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['access_status', 'adminAccessStatus', 'accessStatus'], ['is_published', 'adminPublished', 'status']] },
   members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['user_id', 'adminUserId'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
   account: { title: 'adminAccount', description: 'adminAccountHelp', columns: [['name', 'adminName'], ['email', 'email'], ['is_active', 'adminStatus', 'status'], ['created_at', 'adminJoined', 'date']] },
 }
@@ -138,13 +138,15 @@ const categoryHint = ref('chooseCategory')
 const editingId = ref(null)
 const saving = ref(false)
 const message = ref('')
+const expiryMessage = ref('')
+const expiryBusy = ref(false)
 const editable = computed(() => props.kind !== 'account')
 const fields = computed(() => {
   if (props.kind === 'members') {
     const role = ['role', 'adminRole']
     return editingId.value ? [role] : [['user_id', 'adminUserId'], role]
   }
-  const columns = definition.value.columns.filter(([key]) => key !== 'created_at')
+  const columns = definition.value.columns.filter(([key]) => !['created_at', 'access_status'].includes(key))
   return props.kind === 'items' ? [...columns, ['description', 'adminDescription'], ['sort_order', 'adminOrder']] : columns
 })
 async function startEdit(row = {}) {
@@ -192,6 +194,22 @@ async function mutate(rowToDelete) {
     if (cause.status === 401) signOut()
     else message.value = t(cause.status === 403 ? 'adminNoPermission' : 'adminWriteError')
   } finally { saving.value = false }
+}
+async function generateExpiry(row) {
+  closeActions()
+  expiryMessage.value = ''
+  if (expiryBusy.value || !window.confirm(t('generateExpirePrompt', { name: row.name, months: 1 }))) return
+  expiryBusy.value = true
+  try {
+    const updated = await api.generateTenantExpiry(row.id, 1, adminToken.value)
+    tenants.value = tenants.value.map(tenant => tenant.id === updated.id ? updated : tenant)
+    expiryMessage.value = t('generateExpireSuccess', { date: new Date(updated.paid_until).toLocaleDateString() })
+  } catch (cause) {
+    if (cause.status === 401) signOut()
+    else expiryMessage.value = t(cause.status === 403 ? 'adminNoPermission' : 'adminWriteError')
+  } finally {
+    expiryBusy.value = false
+  }
 }
 function format(value, type, key) {
   if (props.kind === 'items' && key === 'category_id') {
@@ -245,6 +263,7 @@ function format(value, type, key) {
     </div>
     <div class="list-card">
       <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t('adminAdd') }}</button></div>
+      <p v-if="kind === 'shops' && expiryMessage" class="expiry-message" role="status">{{ expiryMessage }}</p>
       <div v-if="searchable && (kind === 'shops' || selectedTenantId)" class="list-search">
         <input v-model="query" type="search" :aria-label="$t('adminSearchList', { list: $t(definition.title) })" :placeholder="$t('adminSearchList', { list: $t(definition.title) })">
       </div>
@@ -265,6 +284,7 @@ function format(value, type, key) {
           </button>
           <div class="action-options">
             <button :disabled="saving" @click="startEdit(row)">{{ $t('adminEdit') }}</button>
+            <button v-if="kind === 'shops' && adminUser?.role === 'developer'" :disabled="expiryBusy" @click="generateExpiry(row)">{{ $t('generateExpire') }}</button>
             <button class="delete-button" :disabled="saving" @click="mutate(row)">{{ $t('adminDelete') }}</button>
           </div>
           <Teleport to="body">
@@ -272,6 +292,10 @@ function format(value, type, key) {
               <button type="button" :disabled="saving" @click="startEdit(row)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7l-4-4L4 15z"/></svg>
                 {{ $t('adminEdit') }}
+              </button>
+              <button v-if="kind === 'shops' && adminUser?.role === 'developer'" type="button" :disabled="expiryBusy" @click="generateExpiry(row)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2m5-2a8 8 0 1 1-2.3-5.7M17 3v4h4"/></svg>
+                {{ $t('generateExpire') }}
               </button>
               <button type="button" class="popup-delete" :disabled="saving" @click="mutate(row)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
@@ -298,6 +322,7 @@ function format(value, type, key) {
   .mobile-action-popup button:hover { background:#edf5ef; }
   .mobile-action-popup .popup-delete { color:#b12c38; }
   .mobile-action-popup .popup-delete:hover { background:#fff1f2; }
+.expiry-message { margin: 14px 22px; color: #285a42; font-size: .875rem; }
   .mobile-action-popup svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   :global(:root[data-theme='dark']) .mobile-action-popup { background:#18211b; border-color:#425449; }
   :global(:root[data-theme='dark']) .mobile-action-popup button { color:#d9e9dd; }
