@@ -51,8 +51,8 @@ export const api = {
   register(data, token) {
     return apiRequest('/auth/register', { method: 'POST', body: data, token })
   },
-  login(email, password) {
-    return apiRequest('/auth/login', { method: 'POST', body: { email, password } })
+  login(email, password, shopSlug) {
+    return apiRequest('/auth/login', { method: 'POST', body: { email, password, shop_slug: shopSlug } })
   },
   listTenants(token) {
     return apiRequest('/tenants', { token })

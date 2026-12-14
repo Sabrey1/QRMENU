@@ -37,8 +37,8 @@ class ApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         sessions = sessionmaker(bind=self.engine)
         with sessions() as session:
-            bootstrap_first_user(session, RegisterRequest(name="Bootstrap", email="bootstrap@example.com", password="password123"))
-            token = auth.login(session, "bootstrap@example.com", "password123")
+            _, tenant = bootstrap_first_user(session, RegisterRequest(name="Bootstrap", email="bootstrap@example.com", password="password123"))
+            token = auth.login(session, "bootstrap@example.com", "password123", tenant.slug)
         self.bootstrap = {"Authorization": "Bearer " + token}
 
         def override_db():
@@ -59,7 +59,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         self.assertNotIn("password_hash", response.json())
         user_id = response.json()["id"]
-        response = self.client.post("/api/auth/login", json={"email": email, "password": "password123"})
+        shop_slug = response.json()["tenant"]["slug"]
+        response = self.client.post("/api/auth/login", json={"email": email, "password": "password123", "shop_slug": shop_slug})
         self.assertEqual(response.status_code, 200, response.text)
         return user_id, {"Authorization": "Bearer " + response.json()["access_token"]}
 
@@ -97,6 +98,7 @@ class ApiTests(unittest.TestCase):
         credentials = {"email": "trial@example.com", "password": "password123"}
         _, headers = self.register_and_login(credentials["email"])
         tenant = self.client.get("/api/tenants", headers=headers).json()[0]
+        credentials["shop_slug"] = tenant["slug"]
         past = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)
         with self.engine.begin() as connection:
             connection.execute(Tenant.__table__.update().where(Tenant.id == tenant["id"]).values(trial_ends_at=past, paid_until=past))
@@ -112,7 +114,7 @@ class ApiTests(unittest.TestCase):
     def test_tenant_menu_and_public_visibility(self):
         _, owner = self.register_and_login("owner@example.com")
         self.assertEqual(self.client.get("/api/tenants").status_code, 401)
-        self.assertEqual(self.client.post("/api/auth/login", json={"email": "owner@example.com", "password": "wrong"}).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/login", json={"email": "owner@example.com", "password": "wrong", "shop_slug": "test"}).status_code, 401)
         tenant = self.client.post("/api/tenants", headers=owner, json={"name": "Shop", "slug": "shop", "currency_code": "THB"})
         self.assertEqual(tenant.status_code, 201, tenant.text)
         tenant_id = tenant.json()["id"]
@@ -218,7 +220,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(second.status_code, 201, second.text)
             self.assertEqual(second.json()["tenant"]["slug"], "sabrey-2")
             self.assertEqual(second.json()["tenant"]["currency_code"], "USD")
-            login = client.post("/v1/api/auth/login", json={"email": body["email"], "password": body["password"]})
+            login = client.post("/v1/api/auth/login", json={"email": body["email"], "password": body["password"], "shop_slug": tenant["slug"]})
             self.assertEqual(login.status_code, 200, login.text)
             headers = {"Authorization": "Bearer " + login.json()["access_token"]}
             self.assertEqual(client.get("/v1/api/tenants", headers=headers).json()[0]["id"], tenant["id"])

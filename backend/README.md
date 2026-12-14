@@ -25,7 +25,7 @@ All POST, PUT, PATCH, and DELETE endpoints require a valid bearer token, except 
 
 Visit http://127.0.0.1:8000/docs for request and response formats. A typical flow is:
 
-1. Log in with `POST /v1/api/auth/login` using an existing account's email and password. Send the returned token as `Authorization: Bearer <access_token>` on management requests. In the API docs, use the **Authorize** button and enter the token.
+1. Log in with `POST /v1/api/auth/login` using an existing account's email, password, and the target shop's `shop_slug`. The account must be a member of that shop. Send the returned token as `Authorization: Bearer <access_token>` on management requests. In the API docs, use the **Authorize** button and enter the token.
 2. To create another account, use the token with `POST /v1/api/auth/register` and JSON such as `{"name":"Sabrey","email":"owner@example.com","password":"password123"}`. Registration creates a shop with the same name and makes the new account its owner. The response includes `tenant.slug` and `tenant.menu_url`. Duplicate shop names receive a suffix such as `sabrey-2`. The default currency is `KHR`; supply an optional `currency_code` such as `USD` to choose another.
 3. Use the tenant returned by registration, or create an additional tenant with `POST /v1/api/tenants`. If `slug` is omitted, it is generated from the shop name and made unique (for example, `My Cafe` becomes `my-cafe` or `my-cafe-2`). A name with no Latin letters or digits gets a generated `shop-...` slug; provide a custom slug if you prefer another address.
 4. Add categories and menu items under `/v1/api/tenants/{tenant_id}/categories` and `/v1/api/tenants/{tenant_id}/menu-items`. Their create request bodies include the same `tenant_id` as the URL.
