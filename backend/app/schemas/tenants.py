@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 import re
 
@@ -33,6 +33,13 @@ class TenantRead(TenantCreate):
     trial_ends_at: datetime
     paid_until: datetime
     created_at: datetime
+
+    @computed_field
+    @property
+    def access_status(self) -> str:
+        access_until = max(self.trial_ends_at, self.paid_until)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        return "active" if access_until > now else "expired"
 
     @computed_field
     @property

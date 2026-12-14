@@ -11,7 +11,7 @@ const definitions = {
   banners: { title: 'adminBanners', description: 'adminBannersHelp', fetch: api.listBanners, columns: [['image_url', 'adminImage', 'image'], ['alt_text', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   categories: { title: 'adminCategories', description: 'adminCategoriesHelp', fetch: api.listCategories, columns: [['name', 'adminName'], ['description', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
-  shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['is_published', 'adminPublished', 'status']] },
+  shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['access_status', 'adminAccessStatus', 'accessStatus'], ['is_published', 'adminPublished', 'status']] },
   members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['user_id', 'adminUserId'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
   account: { title: 'adminAccount', description: 'adminAccountHelp', columns: [['name', 'adminName'], ['email', 'email'], ['is_active', 'adminStatus', 'status'], ['created_at', 'adminJoined', 'date']] },
 }
@@ -43,6 +43,7 @@ watch([() => props.kind, selectedTenantId, attempt], async ([kind, tenantId], _o
 }, { immediate: true })
 function format(value, type) {
   if (type === 'status') return t(value ? 'adminYes' : 'adminNo')
+  if (type === 'accessStatus') return t(value === 'active' ? 'adminActive' : 'adminExpired')
   if (type === 'date' && value) return new Date(value).toLocaleDateString()
   return value === null || value === undefined || value === '' ? '—' : value
 }
@@ -59,6 +60,7 @@ function format(value, type) {
       <div v-else-if="!displayRows.length" class="state">{{ $t('adminEmpty') }}</div>
       <div v-else class="table-wrap"><table><thead><tr><th v-for="column in definition.columns" :key="column[0]" scope="col">{{ $t(column[1]) }}</th></tr></thead><tbody><tr v-for="row in displayRows" :key="row.id"><td v-for="column in definition.columns" :key="column[0]">
         <img v-if="column[2] === 'image' && row[column[0]]" class="thumbnail" :src="row[column[0]]" :alt="row.alt_text || row.name || ''" loading="lazy" />
+        <span v-else-if="column[2] === 'accessStatus'" class="badge" :class="{ muted: row[column[0]] === 'expired' }">{{ format(row[column[0]], column[2]) }}</span>
         <span v-else-if="column[2] === 'status'" class="badge" :class="{ muted: !row[column[0]] }">{{ format(row[column[0]], column[2]) }}</span>
         <span v-else>{{ format(row[column[0]], column[2]) }}</span>
       </td></tr></tbody></table></div>
