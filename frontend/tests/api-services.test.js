@@ -58,7 +58,7 @@ test('errors, QR responses and empty responses are handled', async (t) => {
   const previousFetch = globalThis.fetch
   t.after(() => { globalThis.fetch = previousFetch })
   globalThis.fetch = async () => new Response('', { status: 429, headers: { 'Retry-After': '30' } })
-  await assert.rejects(api.login('user@example.com', 'password'), (error) =>
+  await assert.rejects(api.login('user@example.com', 'password', 'shop'), (error) =>
     error instanceof ApiError && error.status === 429 && error.retryAfter === '30')
   globalThis.fetch = async () => new Response('<svg/>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } })
   assert.equal(await (await api.getQrCode(1, 'test-token')).text(), '<svg/>')

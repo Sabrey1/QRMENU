@@ -1,5 +1,18 @@
 @import 'tailwindcss';
-:root { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1f2937; background: #fff; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/NotoSans.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Sans Khmer';
+  src: url('/fonts/NotoSansKhmer.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF;
+}
+:root { font-family: 'Noto Sans Khmer', 'Noto Sans', sans-serif; color: #1f2937; background: #fff; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
 :root[data-theme='dark'] { color-scheme: dark; color: #ecf0ed; background: #000; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }

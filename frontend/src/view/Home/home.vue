@@ -19,7 +19,7 @@ const loading = ref(true)
 const error = ref('')
 const needsShop = ref(false)
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-const apiIsSeparate = Boolean(import.meta.env.VITE_API_ORIGIN)
+const hostnameShop = window.location.hostname.toLowerCase().match(/^([a-z0-9-]+)\.sabrey\.xyz$/)?.[1]
 const { t, locale } = useI18n({ useScope: 'global' })
 const displayTemplate = computed(() => templates.get(menu.value?.display_template) ?? DefaultTemplate)
 const templateState = reactive({ token: '', tenantId: null, slug: '', menuUrl: '', qrUrl: '', busy: false, error: '', status: '' })
@@ -42,9 +42,10 @@ async function signIn(email, password) {
   try {
     let login
     try {
-      login = await api.login(email, password)
+      login = await api.login(email, password, menu.value?.slug)
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) throw new Error('templateLoginFailed')
+      if (cause instanceof ApiError && cause.status === 403) throw new Error('templateNoAccess')
       throw cause
     }
     const token = login.access_token
@@ -55,6 +56,10 @@ async function signIn(email, password) {
     return true
   } catch (cause) {
     const known = ['templateRateLimited', 'templateLoginFailed', 'templateNoAccess', 'templateRequestFailed']
+    if (cause instanceof ApiError && cause.status === 402) {
+      templateState.error = 'trialExpired'
+      return false
+    }
     templateState.error = cause instanceof ApiError && cause.status === 429 ? 'templateRateLimited' : (known.includes(cause.message) ? cause.message : 'templateRequestFailed')
     return false
   } finally {
@@ -110,8 +115,7 @@ watch([menu, locale], () => {
 
 async function loadMenu() {
   const requestedSlug = new URLSearchParams(window.location.search).get('shop')?.trim()
-  const hostnameMatch = window.location.hostname.toLowerCase().match(/^([a-z0-9-]+)\.sabrey\.xyz$/)
-  const slug = requestedSlug || (apiIsSeparate ? hostnameMatch?.[1] : '')
+  const slug = hostnameShop || requestedSlug || ''
   if (isLocal && !slug) {
     needsShop.value = true
     loading.value = false
@@ -124,7 +128,10 @@ async function loadMenu() {
   try {
     menu.value = await api.getMenu(slug)
   } catch (cause) {
-    error.value = cause instanceof TypeError ? 'connectionError' : (cause instanceof ApiError && cause.status === 404 ? 'notFound' : 'loadError')
+    menu.value = null
+    if (cause instanceof ApiError && cause.status === 402) error.value = 'trialExpired'
+    else if (cause instanceof ApiError && cause.status === 404) error.value = 'notFound'
+    else error.value = cause instanceof TypeError ? 'connectionError' : 'loadError'
   } finally {
     loading.value = false
   }

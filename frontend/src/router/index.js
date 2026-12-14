@@ -16,6 +16,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: Home },
     { path: '/login', component: Login },
+    { path: '/register', component: Login },
     { path: '/admin', component: AdminLayout, meta: { requiresAuth: true }, children: [
       { path: '', redirect: '/admin/banner' },
       { path: 'banner', component: BannerList },

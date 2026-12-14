@@ -16,7 +16,7 @@ def register(data: RegisterRequest, db: Db):
 
 @router.post("/login", response_model=Token)
 def login(data: LoginRequest, db: Db):
-    return Token(access_token=auth.login(db, data.email, data.password.get_secret_value()))
+    return Token(access_token=auth.login(db, data.email, data.password.get_secret_value(), data.shop_slug))
 
 
 @router.get("/me", response_model=UserRead)

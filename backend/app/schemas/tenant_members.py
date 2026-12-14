@@ -20,3 +20,7 @@ class TenantMemberUpdate(UpdateSchema):
 class TenantMemberRead(TenantMemberCreate):
     id: int
     created_at: datetime
+
+
+class TenantMemberListEntry(TenantMemberRead):
+    name: str

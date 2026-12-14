@@ -29,6 +29,6 @@ def require_auth_for_writes(
     """Require a valid user for mutations, except for obtaining a token."""
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
         return
-    if request.method == "POST" and request.url.path in {"/api/auth/login", "/v1/api/auth/login"}:
+    if request.method == "POST" and request.url.path in {"/api/auth/login", "/v1/api/auth/login", "/api/auth/register", "/v1/api/auth/register"}:
         return
     get_current_user(db, credentials)

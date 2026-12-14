@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -39,11 +40,32 @@ def generate_slug(db: Session, name: str) -> str:
     return candidate
 
 
+def has_access(tenant: Tenant, now: datetime) -> bool:
+    return max(tenant.trial_ends_at, tenant.paid_until) > now
+
+
+def trial_expired() -> HTTPException:
+    return HTTPException(status_code=402, detail="The trial has expired.")
+
+
+def require_account_access(db: Session, user: User) -> None:
+    if user.role == "developer":
+        return
+    memberships = db.scalars(select(Tenant).join(Tenant_Member).where(Tenant_Member.user_id == user.id)).all()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if memberships and not any(has_access(tenant, now) for tenant in memberships):
+        raise trial_expired()
+
+
 def require_membership(db: Session, tenant_id: int, user: User, *, manage: bool = False) -> Tenant:
     tenant = db.get(Tenant, tenant_id)
+    if tenant and user.role == "developer":
+        return tenant
     member = db.scalar(select(Tenant_Member).where(Tenant_Member.tenant_id == tenant_id, Tenant_Member.user_id == user.id))
     if not tenant or not member:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    if not has_access(tenant, datetime.now(timezone.utc).replace(tzinfo=None)):
+        raise trial_expired()
     if manage and member.role not in {"owner", "admin"}:
         raise HTTPException(status_code=403, detail="Tenant manager access required")
     return tenant
@@ -63,7 +85,8 @@ def add_for_owner(db: Session, data: TenantCreate, user: User) -> Tenant:
     values = data.model_dump()
     values["slug"] = validate_slug(data.slug) if data.slug is not None else generate_slug(db, data.name)
     ensure_slug_available(db, values["slug"])
-    tenant = Tenant(**values)
+    trial_start = datetime.now(timezone.utc).replace(tzinfo=None)
+    tenant = Tenant(**values, trial_started_at=trial_start, trial_ends_at=trial_start + timedelta(days=7))
     db.add(tenant)
     db.flush()
     db.add(Tenant_Member(tenant_id=tenant.id, user_id=user.id, role="owner"))
@@ -82,6 +105,8 @@ def create(db: Session, data: TenantCreate, user: User) -> Tenant:
 
 
 def list_for_user(db: Session, user: User) -> list[Tenant]:
+    if user.role == "developer":
+        return list(db.scalars(select(Tenant).order_by(Tenant.id)))
     return list(db.scalars(select(Tenant).join(Tenant_Member, Tenant.id == Tenant_Member.tenant_id).where(Tenant_Member.user_id == user.id).order_by(Tenant.id)))
 
 
