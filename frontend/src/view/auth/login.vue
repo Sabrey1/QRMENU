@@ -21,6 +21,8 @@ const busy = ref(false)
 const error = ref(route.query.sessionError ? 'templateRequestFailed' : '')
 watch(isRegister, () => { error.value = ''; password.value = ''; registered.value = false })
 const menuUrl = route.query.shop ? `/?shop=${encodeURIComponent(route.query.shop)}` : '/'
+const hostnameShop = window.location.hostname.toLowerCase().match(/^([a-z0-9-]+)\.sabrey\.xyz$/)?.[1]
+const requestedShop = ref(hostnameShop || (typeof route.query.shop === 'string' ? route.query.shop : ''))
 
 async function signIn() {
   if (busy.value) return
@@ -34,10 +36,15 @@ async function signIn() {
   busy.value = true
   try {
     if (isRegister.value && !registered.value) {
-      await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: currency.value })
+      const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: currency.value })
+      requestedShop.value = created.tenant.slug
       registered.value = true
     }
-    const result = await api.login(email.value.trim(), password.value)
+    if (!requestedShop.value) {
+      error.value = 'templateNoAccess'
+      return
+    }
+    const result = await api.login(email.value.trim(), password.value, requestedShop.value)
     setAdminSession(result.access_token)
     password.value = ''
     await router.replace(safeAdminRedirect(route.query.redirect))
@@ -46,6 +53,7 @@ async function signIn() {
     else if (cause instanceof ApiError && cause.status === 409) error.value = 'registerConflict'
     else if (cause instanceof ApiError && cause.status === 422) error.value = 'registerInvalid'
     else if (cause instanceof ApiError && cause.status === 401) error.value = 'templateLoginFailed'
+    else if (cause instanceof ApiError && cause.status === 403) error.value = 'templateNoAccess'
     else if (cause instanceof ApiError && cause.status === 402) error.value = 'trialExpired'
     else if (cause instanceof ApiError && cause.status === 429) error.value = 'templateRateLimited'
     else error.value = 'templateRequestFailed'

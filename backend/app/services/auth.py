@@ -9,10 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models.tenants import Tenant
 from app.models.users import User
 from app.schemas.auth import RegisterRequest
 from app.schemas.tenants import TenantCreate
-from app.services.tenants import add_for_owner, require_account_access
+from app.services.tenants import add_for_owner, require_account_access, require_membership
 
 password_hash = PasswordHash.recommended()
 
@@ -46,17 +47,24 @@ def register(db: Session, data: RegisterRequest):
             raise
 
 
-def login(db: Session, email: str, password: str) -> str:
+def login(db: Session, email: str, password: str, shop_slug: str) -> str:
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.is_active or not password_hash.verify(password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password", headers={"WWW-Authenticate": "Bearer"})
+    tenant = db.scalar(select(Tenant).where(Tenant.slug == shop_slug))
+    if not tenant:
+        raise HTTPException(status_code=403, detail="This account does not have access to this shop")
+    try:
+        require_membership(db, tenant.id, user)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=403, detail="This account does not have access to this shop") from exc
+        raise
     if len(settings.secret_key) < 32:
         raise HTTPException(status_code=503, detail="Authentication signing key is not configured")
     require_account_access(db, user)
     now = datetime.now(timezone.utc)
     return jwt.encode({"sub": str(user.id), "iat": now, "exp": now + timedelta(minutes=settings.access_token_expire_minutes)}, settings.secret_key, algorithm="HS256")
-
-
 def user_from_token(db: Session, token: str) -> User:
     if len(settings.secret_key) < 32:
         raise HTTPException(status_code=503, detail="Authentication signing key is not configured")
