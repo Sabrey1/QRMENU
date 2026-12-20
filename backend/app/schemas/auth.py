@@ -8,7 +8,7 @@ from app.schemas.users import UserRead
 class LoginRequest(Schema):
     email: str
     password: SecretStr
-    shop_slug: str = Field(min_length=1, max_length=63, pattern=r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+    shop_slug: str | None = Field(default=None, min_length=1, max_length=63, pattern=r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 class RegisterRequest(Schema):

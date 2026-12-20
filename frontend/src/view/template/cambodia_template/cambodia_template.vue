@@ -1,6 +1,7 @@
 <script setup>
 import MenuHeader from '../../../layout/header.vue'
 import MenuFooter from '../../../layout/footer.vue'
+import ComCurrency from '../../../components/ComCurrency.vue'
 import MenuSlider from '../default_template/menu_slider.vue'
 import { useMenu } from '../use_menu'
 
@@ -12,7 +13,7 @@ const props = defineProps({
   isLocal: { type: Boolean, default: false },
 })
 const emit = defineEmits(['retry', 'choose-shop', 'open-shop'])
-const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, formatPrice, showCategory, toggleSearch, clearSearch } = useMenu(props)
+const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, showCategory, toggleSearch, clearSearch } = useMenu(props)
 </script>
 
 <template>
@@ -88,7 +89,7 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
           <div class="category-heading"><h2>{{ category.name }}</h2></div>
           <div v-if="category.items.length" class="item-list">
             <article v-for="item in category.items" :key="item.id" class="item">
-              <div class="item-details"><h3>{{ item.name }}</h3><strong>{{ formatPrice(item.price) }}</strong></div>
+              <div class="item-details"><h3>{{ item.name }}</h3><strong><ComCurrency :price="item.price" :currency="menu.currency_code" /></strong></div>
               <img v-if="item.image_url && !failedImages.has(item.id)" class="item-image" :src="item.image_url" :alt="item.name" loading="lazy" @error="failedImages.add(item.id)" />
               <div v-else class="item-avatar" aria-hidden="true">{{ item.name.trim().charAt(0).toUpperCase() }}</div>
             </article>
@@ -177,7 +178,7 @@ button { padding: 11px 16px; border: 1px solid #285a42; border-radius: 6px; back
 .cambodia-theme .category-nav a:hover { color: #684711; border-color: #cba969; }
 .cambodia-theme .category-nav a.active { color: #fff; border-color: #8a672d; background: #8a672d; }
 .cambodia-theme .cambodia-banner { margin-top: 20px; margin-bottom: 28px; }
-.cambodia-theme .category { margin-top: 36px; }
+.cambodia-theme .category { margin-top: 12px; }
 .cambodia-theme .category-heading { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0; margin-bottom: 18px; text-align: center; }
 .cambodia-theme .category-heading h2 { color: #493a29; font-size: 1.2em; font-weight: 700; }
 .cambodia-theme .category-heading h2::after { display: block; height: 3px; margin-top: 8px; border-radius: 999px; background: #b89350; }

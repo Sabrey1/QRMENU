@@ -1,9 +1,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 export function useMenu(props) {
   const menu = toRef(props, 'menu')
-  const { locale } = useI18n({ useScope: 'global' })
   const query = ref('')
   const failedImages = ref(new Set())
   const searchOpen = ref(false)
@@ -60,16 +58,6 @@ export function useMenu(props) {
     scheduleScrollSpy()
   })
 
-  function formatPrice(price) {
-    const number = Number(price)
-    if (!Number.isFinite(number)) return price
-    try {
-      return new Intl.NumberFormat(locale.value, { style: 'currency', currency: menu.value.currency_code }).format(number)
-    } catch {
-      return `${menu.value.currency_code} ${number.toFixed(2)}`
-    }
-  }
-
   async function showCategory(id) {
     query.value = ''
     await nextTick()
@@ -97,5 +85,5 @@ export function useMenu(props) {
     if (scrollFrame) window.cancelAnimationFrame(scrollFrame)
   })
 
-  return { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, formatPrice, showCategory, toggleSearch, clearSearch }
+  return { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, showCategory, toggleSearch, clearSearch }
 }

@@ -40,10 +40,6 @@ async function signIn() {
       requestedShop.value = created.tenant.slug
       registered.value = true
     }
-    if (!requestedShop.value) {
-      error.value = 'templateNoAccess'
-      return
-    }
     const result = await api.login(email.value.trim(), password.value, requestedShop.value)
     setAdminSession(result.access_token)
     password.value = ''

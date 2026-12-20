@@ -1,6 +1,7 @@
 <script setup>
 import MenuHeader from '../../../layout/header.vue'
 import MenuFooter from '../../../layout/footer.vue'
+import ComCurrency from '../../../components/ComCurrency.vue'
 import MenuSlider from '../default_template/menu_slider.vue'
 import { useMenu } from '../use_menu'
 
@@ -13,7 +14,7 @@ const props = defineProps({
   variant: { type: String, default: 'default' },
 })
 const emit = defineEmits(['retry', 'choose-shop', 'open-shop'])
-const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, formatPrice, showCategory, toggleSearch, clearSearch } = useMenu(props)
+const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, toolbar, categoryNav, activeCategoryId, availableCategories, categories, showCategory, toggleSearch, clearSearch } = useMenu(props)
 </script>
 
 <template>
@@ -89,7 +90,7 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
           <div class="category-heading"><h2>{{ category.name }}</h2></div>
           <div v-if="category.items.length" class="item-list">
             <article v-for="item in category.items" :key="item.id" class="item">
-              <div class="item-details"><h3>{{ item.name }}</h3><strong>{{ formatPrice(item.price) }}</strong></div>
+              <div class="item-details"><h3>{{ item.name }}</h3><strong><ComCurrency :price="item.price" :currency="menu.currency_code" /></strong></div>
               <img v-if="item.image_url && !failedImages.has(item.id)" class="item-image" :src="item.image_url" :alt="item.name" loading="lazy" @error="failedImages.add(item.id)" />
               <div v-else class="item-avatar" aria-hidden="true">{{ item.name.trim().charAt(0).toUpperCase() }}</div>
             </article>
@@ -142,8 +143,8 @@ input::placeholder { color: #9ca3af; }
 .category-nav a { flex-shrink: 0; padding: 9px 15px; border: 1px solid #e5e7eb; border-radius: 6px; color: #374151; text-decoration: none; font-size: .875em; font-weight: 600; }
 .category-nav a:hover { border-color: #285a42; color: #285a42; }
 .category-nav a.active { border-color: #285a42; color: #fff; background: #285a42; }
-.category { margin-top: 40px; scroll-margin-top: 88px; }
-.category-heading { margin-bottom: 18px; padding-bottom: 12px; text-align: center; }
+.category { margin-top: 20px; scroll-margin-top: 88px; }
+.category-heading { margin-bottom: 8px; padding-bottom: 4px; text-align: center; }
 .category-heading h2 { display: inline-block; }
 .category-heading h2::after { content: ''; display: block; height: 4px; margin-top: 8px; border-radius: 999px; background: #285a42; }
 h2 { font-size: 1.375em; font-weight: 700; }

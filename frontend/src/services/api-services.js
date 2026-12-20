@@ -52,7 +52,7 @@ export const api = {
     return apiRequest('/auth/register', { method: 'POST', body: data, token })
   },
   login(email, password, shopSlug) {
-    return apiRequest('/auth/login', { method: 'POST', body: { email, password, shop_slug: shopSlug } })
+    return apiRequest('/auth/login', { method: 'POST', body: { email, password, ...(shopSlug ? { shop_slug: shopSlug } : {}) } })
   },
   listTenants(token) {
     return apiRequest('/tenants', { token })
