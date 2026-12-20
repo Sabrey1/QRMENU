@@ -23,7 +23,11 @@ export async function apiRequest(path, { method = 'GET', token, body, responseTy
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     ...(signal ? { signal } : {}),
   })
-  if (!response.ok) throw new ApiError(response.status, response.headers.get('Retry-After'))
+  if (!response.ok) {
+    const error = new ApiError(response.status, response.headers.get('Retry-After'))
+    error.detail = (await response.json().catch(() => ({}))).detail
+    throw error
+  }
   if (response.status === 204) return null
   return responseType === 'blob' ? response.blob() : response.json()
 }
@@ -57,8 +61,22 @@ export const api = {
   listTenants(token) {
     return apiRequest('/tenants', { token })
   },
+  getSystemConfig(tenantId, token) {
+    return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/system-config`, { token })
+  },
+  updateSystemConfig(tenantId, data, token) {
+    return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/system-config`, {
+      method: 'PATCH', token, body: data,
+    })
+  },
   getCurrentUser(token) {
     return apiRequest('/auth/me', { token })
+  },
+  listPendingUsers(token) {
+    return apiRequest('/admin/users/pending', { token })
+  },
+  approveUser(userId, token) {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}/approve`, { method: 'POST', token })
   },
   listBanners(tenantId, token) {
     return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/banners`, { token })

@@ -89,7 +89,8 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
           <div class="category-heading"><h2>{{ category.name }}</h2></div>
           <div v-if="category.items.length" class="item-list">
             <article v-for="item in category.items" :key="item.id" class="item">
-              <div class="item-details"><h3>{{ item.name }}</h3><strong><ComCurrency :price="item.price" :currency="menu.currency_code" /></strong></div>
+              <div class="item-details"><h3>{{ item.name }}</h3></div>
+              <strong class="price-chip"><ComCurrency :price="item.price" :currency="item.currency || menu.currency_code" :currency-symbol="item.currency_symbol" /></strong>
               <img v-if="item.image_url && !failedImages.has(item.id)" class="item-image" :src="item.image_url" :alt="item.name" loading="lazy" @error="failedImages.add(item.id)" />
               <div v-else class="item-avatar" aria-hidden="true">{{ item.name.trim().charAt(0).toUpperCase() }}</div>
             </article>
@@ -138,7 +139,8 @@ h1 { font-size: clamp(1.75em, 4vw, 2.25em); font-weight: 700; line-height: 1.2; 
 .shop-form label { display: block; margin-bottom: 8px; color: #374151; font-size: .875em; font-weight: 600; }
 input { width: 100%; padding: 12px 14px; color: #1f2937; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1em; }
 input::placeholder { color: #9ca3af; }
-.category-nav { display: flex; flex: 1; min-width: 0; gap: 8px; overflow-x: auto; padding: 2px 0; }
+.category-nav { display: flex; flex: 1; min-width: 0; gap: 8px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+.category-nav::-webkit-scrollbar { display: none; }
 .category-nav a { flex-shrink: 0; padding: 9px 15px; border: 1px solid #e5e7eb; border-radius: 6px; color: #374151; text-decoration: none; font-size: .875em; font-weight: 600; }
 .category-nav a:hover { border-color: #285a42; color: #285a42; }
 .category-nav a.active { border-color: #285a42; color: #fff; background: #285a42; }
@@ -148,10 +150,10 @@ input::placeholder { color: #9ca3af; }
 .category-heading h2::after { content: ''; display: block; height: 4px; margin-top: 8px; border-radius: 999px; background: #285a42; }
 h2 { font-size: 1.375em; font-weight: 700; }
 .item-list { display: grid; grid-template-columns: repeat(var(--menu-columns, 2), minmax(0, 1fr)); gap: 12px; }
-.item { width: min(100%, var(--menu-card-width, 100%)); justify-self: center; min-width: 0; min-height: var(--menu-card-height, 116px); display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px; border: 1px solid #e5e7eb; border-radius: 8px; }
+.item { position: relative; width: min(100%, var(--menu-card-width, 100%)); justify-self: center; min-width: 0; min-height: var(--menu-card-height, 116px); display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px; border: 1px solid #e5e7eb; border-radius: 8px; }
 .item-details { min-width: 0; }
 .item h3 { font-size: 1em; font-weight: 600; overflow-wrap: anywhere; }
-.item strong { display: block; margin-top: 12px; font-size: .9375em; color: #285a42; }
+.price-chip { position: absolute; top: 10px; right: 10px; z-index: 1; display: inline-flex; align-items: center; max-width: calc(100% - 20px); padding: 6px 10px; border: 1px solid #eadfcf; border-radius: 999px; background: #fffaf0; color: #765326; font-size: .875em; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .item-image { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; object-fit: cover; border-radius: 6px; background: #f3f4f6; }
 .item-avatar { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; background: #edf3ee; color: #285a42; font-size: 1.75em; font-weight: 600; }
 .empty { color: #6b7280; margin-top: 24px; }
@@ -189,7 +191,7 @@ button { padding: 11px 16px; border: 1px solid #285a42; border-radius: 6px; back
 .cambodia-theme .item-avatar { color: #ab9169; background: #f6f1e7; font-size: 2.5em; }
 .cambodia-theme .item-details { flex: 1; padding: 16px; background: #fff; }
 .cambodia-theme .item h3 { color: #453a2d; line-height: 1.4; }
-.cambodia-theme .item strong { margin-top: 8px; color: #8a672d; }
+.cambodia-theme .price-chip { top: 10px; right: 10px; border-color: rgb(255 255 255 / 80%); background: rgb(255 250 240 / 95%); color: #765326; box-shadow: 0 2px 8px rgb(67 47 18 / 12%); }
 @media (max-width: 700px) { .cambodia-theme .item-list { grid-template-columns: repeat(min(var(--menu-columns, 2), 2), minmax(0, 1fr)); gap: 10px; } .cambodia-theme .item-details { padding: 12px; } }
 html[data-theme='dark'] .cambodia-theme { color: #f0e5d2; background-color: #000; background-image: radial-gradient(rgb(211 180 114 / 10%) 1px, transparent 1px); background-size: 24px 24px; }
 html[data-theme='dark'] .cambodia-theme .menu-toolbar { background: #1e211a; border-color: #564c37; }
@@ -207,7 +209,7 @@ html[data-theme='dark'] .cambodia-theme .item-image { background: #302d24; }
 html[data-theme='dark'] .cambodia-theme .item-avatar { color: #e3c596; background: #403b2d; }
 html[data-theme='dark'] .cambodia-theme .item-details { background: #282a21; }
 html[data-theme='dark'] .cambodia-theme .item h3 { color: #f4e8d5; }
-html[data-theme='dark'] .cambodia-theme .item strong { color: #e4c789; }
+html[data-theme='dark'] .cambodia-theme .price-chip { color: #f1dfbb; background: #403725; border-color: #806a43; }
 html[data-theme='dark'] .cambodia-theme .empty, html[data-theme='dark'] .cambodia-theme .state p { color: #d1c5b2; }
 html[data-theme='dark'] .cambodia-theme .shop-form label { color: #f0e5d2; }
 html[data-theme='dark'] .cambodia-theme .secondary-button { color: #f1dfbb; background: #343127; border-color: #756448; }

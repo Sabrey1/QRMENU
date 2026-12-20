@@ -19,7 +19,8 @@ const isRegister = computed(() => route.path === '/register')
 const showPassword = ref(false)
 const busy = ref(false)
 const error = ref(route.query.sessionError ? 'templateRequestFailed' : '')
-watch(isRegister, () => { error.value = ''; password.value = ''; registered.value = false })
+const status = ref('')
+watch(isRegister, () => { error.value = ''; status.value = ''; password.value = ''; registered.value = false })
 const menuUrl = route.query.shop ? `/?shop=${encodeURIComponent(route.query.shop)}` : '/'
 const hostnameShop = window.location.hostname.toLowerCase().match(/^([a-z0-9-]+)\.sabrey\.xyz$/)?.[1]
 const requestedShop = ref(hostnameShop || (typeof route.query.shop === 'string' ? route.query.shop : ''))
@@ -27,6 +28,7 @@ const requestedShop = ref(hostnameShop || (typeof route.query.shop === 'string' 
 async function signIn() {
   if (busy.value) return
   error.value = ''
+  status.value = ''
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
   if (!window.isSecureContext && !isLocal) {
     error.value = 'templateHttpsRequired'
@@ -39,16 +41,19 @@ async function signIn() {
       const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: currency.value })
       requestedShop.value = created.tenant.slug
       registered.value = true
+      password.value = ''
+      status.value = 'registerPendingApproval'
+      return
     }
     const result = await api.login(email.value.trim(), password.value, requestedShop.value)
     setAdminSession(result.access_token)
     password.value = ''
     await router.replace(safeAdminRedirect(route.query.redirect))
   } catch (cause) {
-    if (registered.value) error.value = 'registerCreated'
-    else if (cause instanceof ApiError && cause.status === 409) error.value = 'registerConflict'
+    if (cause instanceof ApiError && cause.status === 409) error.value = 'registerConflict'
     else if (cause instanceof ApiError && cause.status === 422) error.value = 'registerInvalid'
     else if (cause instanceof ApiError && cause.status === 401) error.value = 'templateLoginFailed'
+    else if (cause instanceof ApiError && cause.status === 403 && cause.detail === 'Account approval is pending') error.value = 'loginPendingApproval'
     else if (cause instanceof ApiError && cause.status === 403) error.value = 'templateNoAccess'
     else if (cause instanceof ApiError && cause.status === 402) error.value = 'trialExpired'
     else if (cause instanceof ApiError && cause.status === 429) error.value = 'templateRateLimited'
@@ -95,19 +100,20 @@ async function signIn() {
 
         <form class="login-form" @submit.prevent="signIn">
           <p v-if="error" class="error" role="alert">{{ $t(error) }}</p>
-          <div v-if="isRegister" class="field">
+          <p v-if="status" class="success" role="status">{{ $t(status) }}</p>
+          <div v-if="isRegister && !registered" class="field">
             <label for="register-name">{{ $t('registerName') }}</label>
             <input id="register-name" v-model="name" maxlength="100" required :disabled="busy || registered" />
           </div>
-          <div v-if="isRegister" class="field">
+          <div v-if="isRegister && !registered" class="field">
             <label for="register-currency">{{ $t('registerCurrency') }}</label>
             <select id="register-currency" v-model="currency" :disabled="busy || registered"><option value="KHR">KHR</option><option value="USD">USD</option></select>
           </div>
-          <div class="field">
+          <div v-if="!registered" class="field">
             <label for="login-email">{{ $t('email') }}</label>
             <input id="login-email" v-model="email" type="email" autocomplete="username" :placeholder="$t('loginEmailPlaceholder')" required :disabled="busy" />
           </div>
-          <div class="field">
+          <div v-if="!registered" class="field">
             <label for="login-password">{{ $t('password') }}</label>
             <div class="password-input">
               <input id="login-password" v-model="password" :type="showPassword ? 'text' : 'password'" :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" :maxlength="isRegister ? 128 : undefined" :placeholder="$t('loginPasswordPlaceholder')" required :disabled="busy" />
@@ -116,7 +122,7 @@ async function signIn() {
               </button>
             </div>
           </div>
-          <button class="submit-button" type="submit" :disabled="busy">{{ $t(busy ? 'pleaseWait' : isRegister && !registered ? 'registerTitle' : 'signIn') }}</button>
+          <button v-if="!registered" class="submit-button" type="submit" :disabled="busy">{{ $t(busy ? 'pleaseWait' : isRegister ? 'registerTitle' : 'signIn') }}</button>
         </form>
         <RouterLink class="back-link" :to="{ path: isRegister ? '/login' : '/register', query: route.query }">{{ $t(isRegister ? 'signIn' : 'registerTitle') }}</RouterLink>
         <a class="back-link" :href="menuUrl">{{ $t('backToMenu') }}</a>

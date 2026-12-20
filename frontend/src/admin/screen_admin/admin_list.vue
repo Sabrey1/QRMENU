@@ -35,10 +35,11 @@ onUnmounted(() => {
 })
 const { t } = useI18n()
 const { tenants, selectedTenantId, loadingTenants, tenantError, loadTenants, signOut } = inject('adminContext')
+const selectedTenant = computed(() => tenants.value.find(tenant => String(tenant.id) === String(selectedTenantId.value)))
 const definitions = {
   banners: { title: 'adminBanners', description: 'adminBannersHelp', fetch: api.listBanners, columns: [['image_url', 'adminImage', 'image'], ['alt_text', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   categories: { title: 'adminCategories', description: 'adminCategoriesHelp', fetch: api.listCategories, columns: [['name', 'adminName'], ['description', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
-  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
+  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice', 'currencyPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
   shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['access_status', 'adminAccessStatus', 'accessStatus'], ['is_published', 'adminPublished', 'status']] },
   members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['user_id', 'adminUserId'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
   account: { title: 'adminAccount', description: 'adminAccountHelp', columns: [['name', 'adminName'], ['email', 'email'], ['is_active', 'adminStatus', 'status'], ['created_at', 'adminJoined', 'date']] },
@@ -59,7 +60,7 @@ const filteredRows = computed(() => {
   return displayRows.value.filter(row => {
     const values = definition.value.columns
       .filter(([, , type]) => type !== 'image')
-      .map(([key, , type]) => format(row[key], type, key))
+      .map(([key, , type]) => format(row[key], type, key, row))
     if (props.kind === 'items') values.push(row.description)
     return values.some(value => String(value ?? '').normalize().toLowerCase().includes(term))
   })
@@ -147,13 +148,14 @@ const fields = computed(() => {
     return editingId.value ? [role] : [['user_id', 'adminUserId'], role]
   }
   const columns = definition.value.columns.filter(([key]) => !['created_at', 'access_status'].includes(key))
-  return props.kind === 'items' ? [...columns, ['description', 'adminDescription'], ['sort_order', 'adminOrder']] : columns
+  return props.kind === 'items' ? [...columns, ['currency', 'adminCurrency'], ['currency_symbol', 'adminCurrencySymbol'], ['description', 'adminDescription'], ['sort_order', 'adminOrder']] : columns
 })
 async function startEdit(row = {}) {
   openActions.value = null
   message.value = ''
   editingId.value = row.id || null
-  const defaults = { currency_code: 'KHR', display_template: 'default_template', role: 'member', sort_order: 0 }
+  const itemCurrency = selectedTenant.value?.currency_code || 'KHR'
+  const defaults = { currency_code: 'KHR', currency: itemCurrency, currency_symbol: { KHR: '\u17db', USD: '$' }[itemCurrency] || itemCurrency, display_template: 'default_template', role: 'member', sort_order: 0 }
   editor.value = Object.fromEntries(fields.value.map(([key,,type]) => [key, row[key] ?? defaults[key] ?? (type === 'status' ? true : '')]))
   await nextTick()
   dialog.value.showModal()
@@ -171,6 +173,9 @@ async function startEdit(row = {}) {
     if (cause.status === 401) signOut()
     else categoryHint.value = 'adminLoadError'
   }
+}
+function updateItemCurrency(currency) {
+  if (editor.value) editor.value.currency_symbol = { KHR: '\u17db', USD: '$' }[currency] || currency
 }
 async function mutate(rowToDelete) {
   openActions.value = null
@@ -211,12 +216,13 @@ async function generateExpiry(row) {
     expiryBusy.value = false
   }
 }
-function format(value, type, key) {
+function format(value, type, key, row) {
   if (props.kind === 'items' && key === 'category_id') {
     return categoryNames.value.get(String(value)) || '—'
   }
   if (type === 'status') return t(value ? 'adminYes' : 'adminNo')
   if (type === 'accessStatus') return t(value === 'active' ? 'adminActive' : 'adminExpired')
+  if (type === 'currencyPrice') return `${row?.currency_symbol || row?.currency || ''} ${value}`.trim()
   if (type === 'date' && value) return new Date(value).toLocaleDateString()
   return value === null || value === undefined || value === '' ? '—' : value
 }
@@ -237,7 +243,8 @@ function format(value, type, key) {
         </select>
         <textarea v-else-if="key === 'description'" v-model="editor[key]" rows="3" maxlength="500"></textarea>
         <select v-else-if="key === 'role'" v-model="editor[key]"><option>admin</option><option>member</option></select>
-        <input v-else v-model="editor[key]" :type="['sort_order','user_id','category_id','price'].includes(key) ? 'number' : key === 'image_url' ? 'url' : 'text'" :step="key === 'price' ? '0.01' : '1'" :required="['name','user_id','price','category_id','currency_code','display_template'].includes(key) || (kind === 'banners' && key === 'image_url')">
+        <select v-else-if="key === 'currency'" v-model="editor.currency" @change="updateItemCurrency(editor.currency)"><option value="KHR">KHR</option><option value="USD">USD</option></select>
+        <input v-else v-model="editor[key]" :type="['sort_order','user_id','category_id','price'].includes(key) ? 'number' : key === 'image_url' ? 'url' : 'text'" :step="key === 'price' ? '0.01' : '1'" :required="['name','user_id','price','category_id','currency_code','currency','currency_symbol','display_template'].includes(key) || (kind === 'banners' && key === 'image_url')">
       </label>
       <footer class="editor-actions">
         <button type="button" :disabled="saving" @click="dialog.close()">{{ $t('adminCancel') }}</button>
@@ -276,7 +283,7 @@ function format(value, type, key) {
         <img v-if="column[2] === 'image' && row[column[0]]" class="thumbnail" :src="row[column[0]]" :alt="row.alt_text || row.name || ''" loading="lazy" />
         <span v-else-if="column[2] === 'accessStatus'" class="badge" :class="{ muted: row[column[0]] === 'expired' }">{{ format(row[column[0]], column[2]) }}</span>
         <span v-else-if="column[2] === 'status'" class="badge" :class="{ muted: !row[column[0]] }">{{ format(row[column[0]], column[2]) }}</span>
-        <span v-else>{{ format(row[column[0]], column[2], column[0]) }}</span>
+        <span v-else>{{ format(row[column[0]], column[2], column[0], row) }}</span>
       </td><td v-if="editable" class="action-cell">
         <div v-if="row.role !== 'owner'" class="row-actions" @keydown.esc="openActions = null; $event.currentTarget.querySelector('.actions-toggle').focus()">
           <button type="button" class="actions-toggle" :aria-label="$t('adminRowActions', { name: row.name || row.alt_text || row.id })" :aria-expanded="openActions === row.id" @click="toggleActions(row, $event)">
@@ -376,6 +383,8 @@ dialog > p { margin:16px 28px 0; color:#913e30; }
 .list-page button { border:1px solid #bccfc0; border-radius:6px; padding:8px; font:inherit; color:#244e34; background:#eff6f0; cursor:pointer; }
 .editor-actions { display:flex; justify-content:flex-end; gap:10px; padding:16px 28px; margin:6px -28px 0; border-top:1px solid #dee7df; background:#f8faf8; }
 .editor-actions button { padding:10px 20px; border-radius:9px; background:white; }
+.editor-actions button[type="button"] { color:#a51e2b; background:#fff1f2; border-color:#e8a8ae; }
+.editor-actions button[type="button"]:hover:not(:disabled) { color:#fff; background:#a51e2b; border-color:#a51e2b; }
 .editor-actions .save { background:#285a42; color:white; border-color:#285a42; }
 .editor-actions button:disabled { opacity:.6; }
 @media(max-width:480px) { .editor { grid-template-columns:minmax(0,1fr); padding:20px 18px 0; } .editor-head { padding:18px; } .editor-actions { margin-inline:-18px; padding-inline:18px; } }

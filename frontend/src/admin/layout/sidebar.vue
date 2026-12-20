@@ -41,10 +41,11 @@ const baseLinks = [
   { to: '/admin/menu-items', label: 'adminItems', icon: 'M5 6h14 M5 12h14 M5 18h14' },
   { to: '/admin/tenant', label: 'adminShops', icon: 'M3 10l2-6h14l2 6 M4 10v10h16V10 M9 20v-6h6v6' },
   { to: '/admin/tenant-member', label: 'adminMembers', icon: 'M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M17 8a3 3 0 0 1 0 6 M20 20v-2a4 4 0 0 0-2-3.5' },
+  { to: '/admin/system-config', label: 'adminSystemConfig', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4 12h2m12 0h2M12 4v2m0 12v2M6.3 6.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4m-8.6 8.6-1.4 1.4' },
   { to: '/admin/user', label: 'adminAccount', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 20a8 8 0 0 1 16 0' },
 ]
 const links = computed(() => adminUser.value?.role === 'developer'
-  ? [...baseLinks, { to: '/admin/generate-expire', label: 'generateExpireTitle', icon: 'M12 7v5l3 2m5-2a8 8 0 1 1-2.3-5.7M17 3v4h4' }]
+  ? [...baseLinks, { to: '/admin/pending-users', label: 'pendingUsers', icon: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m4-11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m9 1v6m-3-3h6' }, { to: '/admin/generate-expire', label: 'generateExpireTitle', icon: 'M12 7v5l3 2m5-2a8 8 0 1 1-2.3-5.7M17 3v4h4' }]
   : baseLinks)
 function signOut() {
   setAdminSession('')
@@ -77,7 +78,10 @@ onMounted(loadTenants)
         <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link" @click="closeMobileSidebar"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="link.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ $t(link.label) }}</RouterLink>
       </nav>
       <div class="sidebar-bottom">
-        <button class="sign-out" type="button" @click="signOut">{{ $t('signOut') }}</button>
+        <button class="sign-out" type="button" @click="signOut">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 5H5v14h5M14 8l4 4-4 4m4-4H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <span>{{ $t('signOut') }}</span>
+        </button>
       </div>
     </aside>
     <div class="admin-main" :inert="isMobile && sidebarOpen">
@@ -110,10 +114,11 @@ onMounted(loadTenants)
 .nav-link:hover, .nav-link.router-link-active { color: #fff; background: #315944; }
 .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
 .sidebar-bottom { display: grid; gap: 7px; margin-top: auto; }
-.sign-out { padding: 10px 12px; border: 0; border-radius: 7px; color: #ff9999; background: transparent; font: inherit; font-size: .875rem; text-align: left; text-decoration: none; cursor: pointer; }
+.sign-out { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 7px; color: #ff9999; background: transparent; font: inherit; font-size: .875rem; text-align: left; text-decoration: none; cursor: pointer; }
+.sign-out svg { width: 19px; height: 19px; flex: 0 0 auto; }
 .sign-out:hover, .sign-out:focus-visible { background: #512c30; }
 .admin-main { flex: 1; min-width: 0; }
-.topbar { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #e1e9e2; background: #fff; }
+.topbar { position: sticky; top: 0; z-index: 20; min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #e1e9e2; background: #fff; }
 .shop-picker { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sidebar-toggle { display:grid; place-items:center; flex:none; width:44px; height:44px; border:1px solid #bdcec2; border-radius:9px; background:#eff6f0; color:#244e34; cursor:pointer; }
 .sidebar-toggle:hover { background:#dfede2; }
