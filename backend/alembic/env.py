@@ -3,7 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 from app.database import Base, engine
-from app.models import banners, categories, menu_items, tenant_members, tenants, users  # noqa: F401
+from app.models import banners, categories, menu_items, system_config, tenant_members, tenants, users  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.dependencies import CurrentUser, Db
 from app.models.categories import Category
 from app.models.menu_items import Menu_Items
+from app.models.tenants import Tenant
 from app.schemas.categories import CategoryCreate
 from app.schemas.menu_items import MenuItemCreate
 from app.services import categories, menu_items, tenants
@@ -21,7 +22,7 @@ Kind = Literal["categories", "menu-items"]
 MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 FIELDS = {
     "categories": ("name", "description", "sort_order", "is_active"),
-    "menu-items": ("name", "category", "price", "description", "image_url", "sort_order", "is_available", "is_active"),
+    "menu-items": ("name", "category", "price", "currency", "currency_symbol", "description", "image_url", "sort_order", "is_available", "is_active"),
 }
 
 
@@ -59,6 +60,7 @@ def upload(tenant_id: int, kind: Kind, db: Db, user: CurrentUser, content: bytes
     fields = FIELDS[kind]
     cats = categories.list_for_tenant(db, tenant_id)
     category_ids = {cat.name: cat.id for cat in cats}
+    tenant = db.get(Tenant, tenant_id) if kind == "menu-items" else None
     model, schema = (Category, CategoryCreate) if kind == "categories" else (Menu_Items, MenuItemCreate)
     count = 0
     try:
@@ -90,7 +92,11 @@ def upload(tenant_id: int, kind: Kind, db: Db, user: CurrentUser, content: bytes
                 except ValidationError as exc:
                     problem = exc.errors()[0]
                     raise ValueError(f"Row {number}, {problem['loc'][0]}: {problem['msg']}") from exc
-                db.add(model(**record.model_dump()))
+                record_data = record.model_dump()
+                if kind == "menu-items":
+                    record_data["currency"] = record.currency or tenant.currency_code
+                    record_data["currency_symbol"] = record.currency_symbol or menu_items.currency_symbol_for(record_data["currency"])
+                db.add(model(**record_data))
                 db.flush()
                 count += 1
         finally:

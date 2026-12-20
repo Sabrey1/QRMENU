@@ -18,6 +18,8 @@ class Menu_Items(Base):
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     name: Mapped[str] = mapped_column(String(100))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    currency: Mapped[str] = mapped_column(String(3), default="KHR", server_default="KHR")
+    currency_symbol: Mapped[str] = mapped_column(String(10), default="\u17db", server_default="\u17db")
     image_url: Mapped[str | None] = mapped_column(String(500))
     description: Mapped[str | None] = mapped_column(String(500))
     sort_order: Mapped[int] = mapped_column(server_default="0")

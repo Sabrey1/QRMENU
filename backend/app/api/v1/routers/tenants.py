@@ -13,6 +13,7 @@ from sqlalchemy import delete
 from app.models.banners import Banner
 from app.models.categories import Category
 from app.models.menu_items import Menu_Items
+from app.models.system_config import SystemConfig
 from app.models.tenant_members import Tenant_Member
 from app.services.common import commit
 from app.services.tenant_members import require_owner
@@ -85,7 +86,7 @@ def generate_tenant_expiry(
 def delete_tenant(tenant_id: int, db: Db, user: CurrentUser):
     require_owner(db, tenant_id, user)
     tenant = tenants.require_membership(db, tenant_id, user)
-    for model in (Menu_Items, Category, Banner, Tenant_Member):
+    for model in (Menu_Items, Category, Banner, Tenant_Member, SystemConfig):
         db.execute(delete(model).where(model.tenant_id == tenant_id))
     db.delete(tenant)
     commit(db)

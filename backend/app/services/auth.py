@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models.tenant_members import Tenant_Member
 from app.models.tenants import Tenant
 from app.models.users import User
 from app.schemas.auth import RegisterRequest
@@ -18,14 +19,14 @@ from app.services.tenants import add_for_owner, require_account_access, require_
 password_hash = PasswordHash.recommended()
 
 
-def register(db: Session, data: RegisterRequest):
+def register(db: Session, data: RegisterRequest, *, approved: bool = False):
     if db.scalar(select(User).where(User.email == data.email)):
         raise HTTPException(status_code=409, detail="Email is already registered")
     hashed_password = password_hash.hash(data.password.get_secret_value())
     # A concurrent registration can claim the same generated slug. Restart the
     # whole transaction so the next attempt sees it and chooses another one.
     for attempt in range(3):
-        user = User(name=data.name, email=data.email, password_hash=hashed_password, is_active=True)
+        user = User(name=data.name, email=data.email, password_hash=hashed_password, is_active=True, is_approved=approved)
         db.add(user)
         try:
             db.flush()
@@ -51,6 +52,8 @@ def login(db: Session, email: str, password: str, shop_slug: str | None = None) 
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.is_active or not password_hash.verify(password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password", headers={"WWW-Authenticate": "Bearer"})
+    if not user.is_approved:
+        raise HTTPException(status_code=403, detail="Account approval is pending")
     if shop_slug:
         tenant = db.scalar(select(Tenant).where(Tenant.slug == shop_slug))
         if not tenant:
@@ -61,7 +64,9 @@ def login(db: Session, email: str, password: str, shop_slug: str | None = None) 
             if exc.status_code == 404:
                 raise HTTPException(status_code=403, detail="This account does not have access to this shop") from exc
             raise
-    elif user.role != "developer":
+    elif user.role != "developer" and not db.scalar(
+        select(Tenant_Member.id).where(Tenant_Member.user_id == user.id).limit(1)
+    ):
         raise HTTPException(status_code=403, detail="This account does not have access to this shop")
     if len(settings.secret_key) < 32:
         raise HTTPException(status_code=503, detail="Authentication signing key is not configured")
@@ -77,7 +82,7 @@ def user_from_token(db: Session, token: str) -> User:
     except (InvalidTokenError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired token", headers={"WWW-Authenticate": "Bearer"}) from exc
     user = db.get(User, user_id)
-    if not user or not user.is_active:
+    if not user or not user.is_active or not user.is_approved:
         raise HTTPException(status_code=401, detail="Invalid or expired token", headers={"WWW-Authenticate": "Bearer"})
     require_account_access(db, user)
     return user

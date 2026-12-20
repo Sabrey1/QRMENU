@@ -9,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.tenants import Tenant
 from app.models.tenant_members import Tenant_Member
+from app.models.system_config import SystemConfig
+from app.models.tenants import Tenant
 from app.models.users import User
 from app.schemas.tenants import TenantCreate, TenantExpiryGenerate, TenantUpdate
 from app.services.common import commit
@@ -91,6 +92,7 @@ def add_for_owner(db: Session, data: TenantCreate, user: User) -> Tenant:
     db.add(tenant)
     db.flush()
     db.add(Tenant_Member(tenant_id=tenant.id, user_id=user.id, role="owner"))
+    db.add(SystemConfig(tenant_id=tenant.id))
     return tenant
 
 

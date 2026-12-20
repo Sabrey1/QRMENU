@@ -8,6 +8,8 @@ class PublicItem(Schema):
     name: str
     description: str | None
     price: Decimal
+    currency: str
+    currency_symbol: str
     image_url: str | None
 
 

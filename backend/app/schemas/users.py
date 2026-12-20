@@ -26,5 +26,6 @@ class UserRead(Schema):
     name: str
     email: str
     is_active: bool
+    is_approved: bool
     role: str
     created_at: datetime

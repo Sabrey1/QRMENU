@@ -14,7 +14,7 @@ from app.services import auth
 def bootstrap_first_user(db, data):
     if db.scalar(select(User.id).limit(1)) is not None:
         raise ValueError("The database already contains a user; sign in to register another account.")
-    return auth.register(db, data)
+    return auth.register(db, data, approved=True)
 
 
 def main():

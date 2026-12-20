@@ -11,6 +11,8 @@ class MenuItemCreate(Schema):
     category_id: int
     name: str = Field(max_length=100)
     price: Decimal = Field(max_digits=10, decimal_places=2)
+    currency: str | None = Field(default=None, max_length=3, pattern=r"^[A-Z]{3}$")
+    currency_symbol: str | None = Field(default=None, min_length=1, max_length=10)
     image_url: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=500)
     sort_order: int = 0
@@ -20,12 +22,14 @@ class MenuItemCreate(Schema):
 
 class MenuItemUpdate(UpdateSchema):
     non_nullable_fields = frozenset(
-        {"category_id", "name", "price", "sort_order", "is_available", "is_active"}
+        {"category_id", "name", "price", "currency", "currency_symbol", "sort_order", "is_available", "is_active"}
     )
 
     category_id: int | None = None
     name: str | None = Field(default=None, max_length=100)
     price: Decimal | None = Field(default=None, max_digits=10, decimal_places=2)
+    currency: str | None = Field(default=None, max_length=3, pattern=r"^[A-Z]{3}$")
+    currency_symbol: str | None = Field(default=None, min_length=1, max_length=10)
     image_url: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=500)
     sort_order: int | None = None

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.categories import Category
 from app.models.banners import Banner
 from app.models.menu_items import Menu_Items
+from app.models.system_config import SystemConfig
 from app.models.tenants import Tenant
 from app.schemas.public import PublicCategory, PublicItem, PublicMenu
 from app.services.tenants import has_access, trial_expired
@@ -21,7 +22,10 @@ def get_menu(db: Session, slug: str) -> PublicMenu:
     tenant = tenants[0]
     if not has_access(tenant, datetime.now(timezone.utc).replace(tzinfo=None)):
         raise trial_expired()
-    banners = list(db.scalars(select(Banner).where(Banner.tenant_id == tenant.id, Banner.is_active.is_(True)).order_by(Banner.sort_order, Banner.id)))
+    system_config = db.scalar(select(SystemConfig).where(SystemConfig.tenant_id == tenant.id))
+    banners = []
+    if system_config is None or system_config.show_hide_banner:
+        banners = list(db.scalars(select(Banner).where(Banner.tenant_id == tenant.id, Banner.is_active.is_(True)).order_by(Banner.sort_order, Banner.id)))
     categories = list(db.scalars(select(Category).where(Category.tenant_id == tenant.id, Category.is_active.is_(True)).order_by(Category.sort_order, Category.id)))
     items = list(db.scalars(select(Menu_Items).where(Menu_Items.tenant_id == tenant.id, Menu_Items.is_active.is_(True), Menu_Items.is_available.is_(True)).order_by(Menu_Items.sort_order, Menu_Items.id)))
     grouped: dict[int, list[PublicItem]] = {category.id: [] for category in categories}
