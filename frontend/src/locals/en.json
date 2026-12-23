@@ -102,6 +102,8 @@
   "adminSystemConfig": "System config",
   "adminShowBanners": "Show menu banners",
   "adminShowBannersHelp": "Display this shop's banner images on its public menu.",
+  "adminShowAppBar": "Show app bar",
+  "adminShowAppBarHelp": "Display the shop name and settings bar at the top of its public menu.",
   "adminConfigSaved": "Settings saved.",
   "pendingUsers": "Pending approvals",
   "noPendingUsers": "No accounts are waiting for approval.",

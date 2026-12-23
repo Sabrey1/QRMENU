@@ -121,6 +121,6 @@ onUnmounted(() => {
     </main>
 
     <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>sabrey<span class="brand-dot">.</span></span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Sabrey. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
-    <Transition name="back-top"><button v-if="showScrollTop" class="scroll-top" type="button" aria-label="Scroll to top" @click="scrollToTop">Top</button></Transition>
+    <Transition name="back-top"><button v-if="showScrollTop" class="scroll-top" type="button" aria-label="Scroll to top" @click="scrollToTop"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button></Transition>
   </div>
 </template>

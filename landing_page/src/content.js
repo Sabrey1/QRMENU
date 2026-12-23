@@ -12,4 +12,4 @@ export const media = {
 export const menuAppUrl = (import.meta.env.VITE_MENU_APP_URL || (import.meta.env.DEV ? 'http://localhost:5173' : 'https://emenu.sabrey.xyz')).replace(/\/$/, '')
 
 // Replace the example URL with your Telegram link and set isExample to false.
-export const contactTelegram = { url: 'https://t.me/your_telegram_username', isExample: true }
+export const contactTelegram = { url: 'https://t.me/sabrey', isExample: false }

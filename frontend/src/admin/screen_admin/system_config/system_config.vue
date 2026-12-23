@@ -6,6 +6,7 @@ import { adminToken } from '../../../services/admin-session'
 const { selectedTenantId, loadingTenants, tenantError, signOut } = inject('adminContext')
 const config = ref(null)
 const showBanner = ref(false)
+const showAppBar = ref(true)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -24,6 +25,7 @@ watch(selectedTenantId, async (tenantId, _previous, onCleanup) => {
     if (active) {
       config.value = result
       showBanner.value = result.show_hide_banner
+      showAppBar.value = result.show_hide_appbar
     }
   } catch (cause) {
     if (!active) return
@@ -43,10 +45,11 @@ async function save() {
   error.value = ''
   saved.value = false
   try {
-    const result = await api.updateSystemConfig(tenantId, { show_hide_banner: showBanner.value }, adminToken.value)
+    const result = await api.updateSystemConfig(tenantId, { show_hide_banner: showBanner.value, show_hide_appbar: showAppBar.value }, adminToken.value)
     if (String(selectedTenantId.value) === String(tenantId)) {
       config.value = result
       showBanner.value = result.show_hide_banner
+      showAppBar.value = result.show_hide_appbar
       saved.value = true
     }
   } catch (cause) {
@@ -60,16 +63,13 @@ async function save() {
 
 <template>
   <section class="config-page">
-    <header class="page-heading">
-      <div>
-        <h1>{{ $t('adminSystemConfig') }}</h1>
-      </div>
-    </header>
-
     <p v-if="loadingTenants || loading" class="state" role="status">{{ $t('adminLoading') }}</p>
     <p v-else-if="tenantError" class="state error" role="alert">{{ $t(tenantError) }}</p>
     <p v-else-if="!selectedTenantId" class="state">{{ $t('adminNoShops') }}</p>
     <div v-else class="config-card">
+      <header class="config-heading">
+        <h1>{{ $t('adminSystemConfig') }}</h1>
+      </header>
       <p v-if="error" class="error-message" role="alert">{{ $t(error) }}</p>
       <template v-if="config">
         <label class="setting-row">
@@ -79,9 +79,16 @@ async function save() {
           </span>
           <input v-model="showBanner" class="setting-toggle" type="checkbox" role="switch" :aria-label="$t('adminShowBanners')" :disabled="saving" />
         </label>
+        <label class="setting-row">
+          <span class="setting-copy">
+            <span class="setting-title">{{ $t('adminShowAppBar') }}</span>
+            <span class="setting-help">{{ $t('adminShowAppBarHelp') }}</span>
+          </span>
+          <input v-model="showAppBar" class="setting-toggle" type="checkbox" role="switch" :aria-label="$t('adminShowAppBar')" :disabled="saving" />
+        </label>
         <footer class="card-footer">
           <span v-if="saved" class="saved-message" role="status">{{ $t('adminConfigSaved') }}</span>
-          <button type="button" :disabled="saving || showBanner === config.show_hide_banner" @click="save">
+          <button type="button" :disabled="saving || (showBanner === config.show_hide_banner && showAppBar === config.show_hide_appbar)" @click="save">
             {{ $t(saving ? 'pleaseWait' : 'adminSave') }}
           </button>
         </footer>
@@ -92,8 +99,8 @@ async function save() {
 
 <style scoped>
 .config-page { max-width: 820px; margin: 0 auto; }
-.page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
-h1 { margin: 0; color: #20372a; font-size: 1.65rem; }
+.config-heading { padding: 20px 24px; border-bottom: 1px solid #e8eee9; }
+h1 { margin: 0; color: #20372a; font-size: 1.35rem; }
 .config-card { overflow: hidden; border: 1px solid #dce6dd; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgb(31 60 41 / 5%); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; cursor: pointer; }
 .setting-copy { display: grid; gap: 6px; }
@@ -115,10 +122,11 @@ h1 { margin: 0; color: #20372a; font-size: 1.65rem; }
 :global(html[data-theme='dark']) h1, :global(html[data-theme='dark']) .setting-title { color: #e7f0e8; }
 :global(html[data-theme='dark']) .setting-help, :global(html[data-theme='dark']) .state { color: #b2c2b5; }
 :global(html[data-theme='dark']) .config-card, :global(html[data-theme='dark']) .state { background: #17231b; border-color: #35483a; }
-:global(html[data-theme='dark']) .card-footer { border-color: #35483a; }
+:global(html[data-theme='dark']) .card-footer, :global(html[data-theme='dark']) .config-heading { border-color: #35483a; }
 :global(html[data-theme='dark']) .saved-message { color: #a8dcb2; }
 :global(html[data-theme='dark']) .error-message { color: #ffb9b3; background: #422723; }
 @media (max-width: 600px) {
+  .config-heading { padding: 18px; }
   .setting-row { align-items: flex-start; padding: 18px; }
   .card-footer { padding: 12px 18px; }
 }

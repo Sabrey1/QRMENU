@@ -56,8 +56,9 @@ h1,h2,h3,p { margin: 0; } h1,h2,h3 { font-family: Manrope, sans-serif; } h1 { ma
 .floating-update { animation: float-card 5s 1s ease-in-out infinite; }
 @keyframes arrive { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes float-card { 50% { transform: translateY(-7px); } }
-.scroll-top { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 10; min-width: 52px; min-height: 52px; padding: 10px; border: 1px solid #b4d09f; border-radius: 50%; color: #fff; background: #184c36; box-shadow: 0 6px 18px rgb(23 60 45 / 20%); font-size: .78rem; font-weight: 700; }
-.scroll-top:hover { background: #103c2a; }
+.scroll-top { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 10; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid #b4d09f; border-radius: 50%; color: #fff; background: #184c36; box-shadow: 0 6px 18px rgb(23 60 45 / 20%); cursor: pointer; transition: background .2s, transform .2s; }
+.scroll-top svg { width: 22px; height: 22px; }
+.scroll-top:hover { background: #103c2a; transform: translateY(-3px); }
 .back-top-enter-active, .back-top-leave-active { transition: opacity .2s ease, transform .2s ease; }
 .back-top-enter-from, .back-top-leave-to { opacity: 0; transform: translateY(8px); }
 .contact-section { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; margin-bottom: 125px; padding: 68px; border: 1px solid #e1ebdc; border-radius: 12px; background: #f5f9f1; }

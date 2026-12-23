@@ -1,6 +1,5 @@
 <script setup>
 import MenuHeader from '../../../layout/header.vue'
-import MenuFooter from '../../../layout/footer.vue'
 import ComCurrency from '../../../components/ComCurrency.vue'
 import MenuSlider from '../default_template/menu_slider.vue'
 import { useMenu } from '../use_menu'
@@ -18,7 +17,7 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
 
 <template>
   <div class="page cambodia-theme" id="top">
-    <MenuHeader variant="cambodia" :shop-name="menu?.name || ''" :logo-url="menu?.logo_url || ''" />
+    <MenuHeader v-if="menu?.show_hide_appbar !== false" variant="cambodia" :shop-name="menu?.name || ''" :logo-url="menu?.logo_url || ''" />
 
     <main class="container" :class="{ 'is-empty': menu && !loading && !error && !needsShop && !availableCategories.length }">
       <div v-if="loading" class="menu-skeleton" role="status" aria-live="polite">
@@ -100,7 +99,6 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
       </template>
     </main>
 
-    <MenuFooter />
   </div>
 </template>
 

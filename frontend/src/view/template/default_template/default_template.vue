@@ -1,6 +1,5 @@
 <script setup>
 import MenuHeader from '../../../layout/header.vue'
-import MenuFooter from '../../../layout/footer.vue'
 import ComCurrency from '../../../components/ComCurrency.vue'
 import MenuSlider from '../default_template/menu_slider.vue'
 import { useMenu } from '../use_menu'
@@ -18,8 +17,8 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
 </script>
 
 <template>
-  <div class="page" :class="{ 'cosmetic-theme': variant === 'cosmetic' }" id="top">
-    <MenuHeader :variant="variant" :shop-name="menu?.name || ''" :logo-url="menu?.logo_url || ''" />
+  <div class="page" :class="{ 'cosmetic-theme': variant === 'cosmetic', 'default-theme': variant !== 'cosmetic' }" id="top">
+    <MenuHeader v-if="menu?.show_hide_appbar !== false" :variant="variant" :shop-name="menu?.name || ''" :logo-url="menu?.logo_url || ''" />
 
     <main class="container" :class="{ 'is-empty': menu && !loading && !error && !needsShop && !availableCategories.length }">
       <div v-if="loading" class="menu-skeleton" role="status" aria-live="polite">
@@ -90,8 +89,10 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
           <div class="category-heading"><h2>{{ category.name }}</h2></div>
           <div v-if="category.items.length" class="item-list">
             <article v-for="item in category.items" :key="item.id" class="item">
-              <div class="item-details"><h3>{{ item.name }}</h3></div>
-              <strong class="price-chip"><ComCurrency :price="item.price" :currency="item.currency || menu.currency_code" :currency-symbol="item.currency_symbol" /></strong>
+              <div class="item-details">
+                <h3>{{ item.name }}</h3>
+                <strong class="price-chip"><ComCurrency :price="item.price" :currency="item.currency || menu.currency_code" :currency-symbol="item.currency_symbol" /></strong>
+              </div>
               <img v-if="item.image_url && !failedImages.has(item.id)" class="item-image" :src="item.image_url" :alt="item.name" loading="lazy" @error="failedImages.add(item.id)" />
               <div v-else class="item-avatar" aria-hidden="true">{{ item.name.trim().charAt(0).toUpperCase() }}</div>
             </article>
@@ -101,7 +102,6 @@ const { query, failedImages, searchOpen, searchInput, searchButton, shopSlug, to
       </template>
     </main>
 
-    <MenuFooter />
   </div>
 </template>
 
@@ -151,12 +151,15 @@ input::placeholder { color: #9ca3af; }
 .category-heading h2::after { content: ''; display: block; height: 4px; margin-top: 8px; border-radius: 999px; background: #285a42; }
 h2 { font-size: 1.375em; font-weight: 700; }
 .item-list { display: grid; grid-template-columns: repeat(var(--menu-columns, 2), minmax(0, 1fr)); gap: 12px; }
-.item { position: relative; width: min(100%, var(--menu-card-width, 100%)); justify-self: center; min-width: 0; min-height: var(--menu-card-height, 116px); display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px; border: 1px solid #e5e7eb; border-radius: 8px; }
-.item-details { min-width: 0; }
-.item h3 { font-size: 1em; font-weight: 600; overflow-wrap: anywhere; }
-.price-chip { position: absolute; top: 10px; right: 10px; z-index: 1; display: inline-flex; align-items: center; max-width: calc(100% - 20px); padding: 6px 10px; border: 1px solid #dce9df; border-radius: 999px; background: #edf5ef; color: #285a42; font-size: .875em; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.item-image { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; object-fit: contain; border-radius: 6px; background: #f3f4f6; }
-.item-avatar { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; background: #edf3ee; color: #285a42; font-size: 1.75em; font-weight: 600; }
+.item { position: relative; width: min(100%, var(--menu-card-width, 100%)); justify-self: center; min-width: 0; min-height: var(--menu-card-height, 116px); display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 18px; padding: 12px; border: 1px solid #e5ebe6; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px rgb(31 60 41 / 4%); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.item-details { min-width: 0; flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 6px 0; }
+.item h3 { color: #26382c; font-size: 1.02em; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.price-chip { display: inline-flex; align-items: center; max-width: 100%; margin-top: 9px; padding: 7px 11px; border: 1px solid #dce9df; border-radius: 8px; background: #edf5ef; color: #285a42; font-size: .9em; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.item-image { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; object-fit: contain; border: 1px solid #edf1ed; border-radius: 10px; background: #f7f9f7; }
+.item-avatar { width: min(60%, var(--menu-image-width, 92px)); height: var(--menu-image-height, 92px); flex-shrink: 0; display: grid; place-items: center; border: 1px solid #e3ece5; border-radius: 10px; background: #edf3ee; color: #285a42; font-size: 1.75em; font-weight: 600; }
+@media (hover: hover) {
+  .item:hover { transform: translateY(-2px); border-color: #cbd9ce; box-shadow: 0 8px 20px rgb(31 60 41 / 9%); }
+}
 .empty { color: #6b7280; margin-top: 24px; }
 .container.is-empty { display: flex; flex-direction: column; }
 .empty-menu { flex: 1; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -186,7 +189,7 @@ button { padding: 11px 16px; border: 1px solid #285a42; border-radius: 6px; back
 .cosmetic-theme .item-image, .cosmetic-theme .item-avatar { background: #f7f8f6; }
 .cosmetic-theme .item-details { padding: 15px 16px 17px; }
 .cosmetic-theme .item h3 { color: #1f3025; font-size: 1.02em; font-weight: 650; letter-spacing: -.015em; line-height: 1.35; }
-.cosmetic-theme .price-chip { top: 10px; right: 10px; border-color: rgb(255 255 255 / 75%); background: rgb(255 255 255 / 94%); color: #285a42; font-size: .92em; font-weight: 750; letter-spacing: .005em; box-shadow: 0 2px 8px rgb(27 52 36 / 10%); }
+.cosmetic-theme .price-chip { position: absolute; top: 10px; right: 10px; z-index: 1; margin-top: 0; border-color: rgb(255 255 255 / 75%); background: rgb(255 255 255 / 94%); color: #285a42; font-size: .92em; font-weight: 750; letter-spacing: .005em; box-shadow: 0 2px 8px rgb(27 52 36 / 10%); }
 @media (hover: hover) {
   .cosmetic-theme .item:hover { transform: translateY(-3px); border-color: #cbd9ce; box-shadow: 0 10px 24px rgb(27 52 36 / 10%); }
 }
@@ -206,6 +209,7 @@ html[data-theme='dark'] .category-nav a:hover { color: #fff; border-color: #91b5
 html[data-theme='dark'] .category-nav a.active { color: #fff; background: #376d4b; border-color: #78a688; }
 html[data-theme='dark'] .category-heading h2::after { background: #8dbb96; }
 html[data-theme='dark'] .item, html[data-theme='dark'] .cosmetic-theme .item { color: #eef3ee; background: #202b25; border-color: #3e5043; }
+html[data-theme='dark'] .item h3 { color: #eaf1eb; }
 html[data-theme='dark'] .cosmetic-theme .item h3 { color: #eef3ee; }
 html[data-theme='dark'] .price-chip { color: #d8f0dc; background: #263a2c; border-color: #526d57; }
 html[data-theme='dark'] .item-avatar, html[data-theme='dark'] .cosmetic-theme .item-avatar { color: #c0d4c3; background: #34473a; }
@@ -215,4 +219,53 @@ html[data-theme='dark'] .shop-form label { color: #e2e9e2; }
 html[data-theme='dark'] .secondary-button { color: #d3ebd8; background: #24352a; border-color: #72967b; }
 html[data-theme='dark'] .skeleton { background: #35463a; }
 html[data-theme='dark'] .skeleton-toolbar, html[data-theme='dark'] .skeleton-card { border-color: #3e5043; }
+.default-theme { color: #1d2b22; background: #f5f7f5; }
+.default-theme :deep(.header) { border-color: #e6ebe7; background: rgb(255 255 255 / 96%); box-shadow: 0 1px 8px rgb(26 46 32 / 3%); }
+.default-theme :deep(.header-inner) { padding-top: 17px; padding-bottom: 17px; }
+.default-theme :deep(.brand) { color: #23372a; }
+.default-theme :deep(.settings-button) { border-radius: 11px; }
+.default-theme .container { max-width: 1120px; padding-top: 30px; padding-bottom: 72px; }
+.default-theme .menu-toolbar { top: 0; gap: 12px; padding: 12px 0; border-bottom-color: #e3e9e4; background: rgb(245 247 245 / 94%); backdrop-filter: blur(14px); }
+.default-theme .search-slot { width: 46px; height: 46px; }
+.default-theme .search-toggle { width: 46px; height: 46px; border-radius: 12px; background: #fff; border-color: #dfe7e0; box-shadow: 0 2px 6px rgb(26 46 32 / 4%); }
+.default-theme .menu-controls.is-open { top: 12px; border: 1px solid #e3e9e4; background: #fff; border-radius: 13px; box-shadow: 0 12px 28px rgb(26 46 32 / 12%); }
+.default-theme .category-nav { gap: 9px; }
+.default-theme .category-nav a { padding: 10px 16px; border-color: #e1e8e2; border-radius: 999px; background: #fff; color: #526257; transition: color .16s, background .16s, border-color .16s, box-shadow .16s; }
+.default-theme .category-nav a:hover { border-color: #a9c4ae; color: #285a42; }
+.default-theme .category-nav a.active { border-color: #285a42; color: #fff; background: #285a42; box-shadow: 0 3px 8px rgb(40 90 66 / 18%); }
+.default-theme .category { margin-top: 30px; scroll-margin-top: 88px; }
+.default-theme .category-heading { margin-bottom: 16px; padding: 0 2px 2px; text-align: left; }
+.default-theme .category-heading h2 { color: #20372a; font-size: 1.4em; letter-spacing: -.025em; }
+.default-theme .category-heading h2::after { width: 32px; height: 3px; margin-top: 9px; }
+.default-theme .item-list { gap: 14px; }
+.default-theme .item { border-color: #e3eae4; border-radius: 16px; box-shadow: 0 3px 12px rgb(26 46 32 / 4%); }
+.default-theme .item h3 { color: #24372a; letter-spacing: -.01em; }
+.default-theme .price-chip { border-color: #dce9df; border-radius: 9px; }
+.default-theme .item-image, .default-theme .item-avatar { border-color: #edf1ed; border-radius: 11px; }
+.default-theme .state { padding: 30px; border: 1px solid #e2e9e3; border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgb(26 46 32 / 5%); }
+.default-theme .state h1 { color: #20372a; }
+.default-theme button { border-radius: 10px; }
+@media (hover: hover) {
+  .default-theme .item:hover { border-color: #cbd9ce; box-shadow: 0 10px 24px rgb(26 46 32 / 9%); }
+}
+@media (max-width: 640px) {
+  .default-theme .container { padding: 24px 16px 56px; }
+  .default-theme .menu-toolbar { margin: 0 -2px; }
+  .default-theme .category { margin-top: 24px; }
+  .default-theme .item-list { gap: 11px; }
+  .default-theme .item { gap: 14px; padding: 10px; border-radius: 13px; }
+  .default-theme .item-image, .default-theme .item-avatar { border-radius: 9px; }
+}
+html[data-theme='dark'] .default-theme { color: #e9eee9; background: #121a15; }
+html[data-theme='dark'] .default-theme :deep(.header) { background: #18221b; border-color: #2d3b30; }
+html[data-theme='dark'] .default-theme :deep(.brand) { color: #edf3ee; }
+html[data-theme='dark'] .default-theme .menu-toolbar { background: rgb(18 26 21 / 94%); border-color: #2d3b30; }
+html[data-theme='dark'] .default-theme .search-toggle, html[data-theme='dark'] .default-theme .category-nav a { color: #dbe8dd; background: #1b2820; border-color: #344638; }
+html[data-theme='dark'] .default-theme .category-nav a.active { color: #fff; background: #376d4b; border-color: #78a688; }
+html[data-theme='dark'] .default-theme .category-heading h2, html[data-theme='dark'] .default-theme .item h3 { color: #edf3ee; }
+html[data-theme='dark'] .default-theme .item { background: #1b251e; border-color: #304034; }
+html[data-theme='dark'] .default-theme .item-image, html[data-theme='dark'] .default-theme .item-avatar { background: #243229; border-color: #35483a; }
+html[data-theme='dark'] .default-theme .state { color: #e9eee9; background: #1b251e; border-color: #35483a; }
+html[data-theme='dark'] .default-theme .state h1 { color: #edf3ee; }
+@media (prefers-reduced-motion: reduce) { .default-theme .item, .default-theme .category-nav a { transition: none; } }
 </style>

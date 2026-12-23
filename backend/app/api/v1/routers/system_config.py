@@ -28,6 +28,7 @@ def update_system_config(tenant_id: int, data: SystemConfigUpdate, db: Db, user:
     tenants.require_membership(db, tenant_id, user, manage=True)
     config = get_config(db, tenant_id)
     config.show_hide_banner = data.show_hide_banner
+    config.show_hide_appbar = data.show_hide_appbar
     commit(db)
     db.refresh(config)
     return config

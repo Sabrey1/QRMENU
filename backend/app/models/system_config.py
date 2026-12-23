@@ -10,3 +10,4 @@ class SystemConfig(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), unique=True)
     show_hide_banner: Mapped[bool] = mapped_column(default=True, server_default="1", nullable=False)
+    show_hide_appbar: Mapped[bool] = mapped_column(default=True, server_default="1", nullable=False)

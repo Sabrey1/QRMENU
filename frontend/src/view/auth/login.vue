@@ -13,7 +13,6 @@ const router = useRouter()
 const email = ref('')
 const password = ref('')
 const name = ref('')
-const currency = ref('KHR')
 const registered = ref(false)
 const isRegister = computed(() => route.path === '/register')
 const showPassword = ref(false)
@@ -38,7 +37,7 @@ async function signIn() {
   busy.value = true
   try {
     if (isRegister.value && !registered.value) {
-      const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: currency.value })
+      const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: 'KHR' })
       requestedShop.value = created.tenant.slug
       registered.value = true
       password.value = ''
@@ -92,9 +91,6 @@ async function signIn() {
           <div class="art-caption">{{ $t('authTagline') }}</div>
         </div>
         <div class="login-card">
-        <div class="card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg>
-        </div>
         <h1 id="login-title">{{ $t(isRegister ? 'registerTitle' : 'loginWelcome') }}</h1>
         <p class="intro">{{ $t(isRegister ? 'registerIntro' : 'loginIntro') }}</p>
 
@@ -104,10 +100,6 @@ async function signIn() {
           <div v-if="isRegister && !registered" class="field">
             <label for="register-name">{{ $t('registerName') }}</label>
             <input id="register-name" v-model="name" maxlength="100" required :disabled="busy || registered" />
-          </div>
-          <div v-if="isRegister && !registered" class="field">
-            <label for="register-currency">{{ $t('registerCurrency') }}</label>
-            <select id="register-currency" v-model="currency" :disabled="busy || registered"><option value="KHR">KHR</option><option value="USD">USD</option></select>
           </div>
           <div v-if="!registered" class="field">
             <label for="login-email">{{ $t('email') }}</label>

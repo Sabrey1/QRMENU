@@ -102,6 +102,8 @@
   "adminSystemConfig": "ការកំណត់ប្រព័ន្ធ",
   "adminShowBanners": "បង្ហាញបដាម៉ឺនុយ",
   "adminShowBannersHelp": "បង្ហាញរូបភាពបដារបស់ហាងនេះនៅលើម៉ឺនុយសាធារណៈ។",
+  "adminShowAppBar": "បង្ហាញរបារកម្មវិធី",
+  "adminShowAppBarHelp": "បង្ហាញឈ្មោះហាង និងរបារការកំណត់នៅផ្នែកខាងលើនៃម៉ឺនុយសាធារណៈ។",
   "adminConfigSaved": "បានរក្សាទុកការកំណត់។",
   "pendingUsers": "ការអនុម័តដែលកំពុងរង់ចាំ",
   "noPendingUsers": "មិនមានគណនីដែលកំពុងរង់ចាំការអនុម័តទេ។",

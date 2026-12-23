@@ -32,4 +32,4 @@ def get_menu(db: Session, slug: str) -> PublicMenu:
     for item in items:
         if item.category_id in grouped:
             grouped[item.category_id].append(PublicItem.model_validate(item))
-    return PublicMenu(name=tenant.name, slug=slug, logo_url=tenant.logo_url, currency_code=tenant.currency_code, display_template=tenant.display_template, banners=banners, categories=[PublicCategory(id=category.id, name=category.name, description=category.description, items=grouped[category.id]) for category in categories])
+    return PublicMenu(name=tenant.name, slug=slug, logo_url=tenant.logo_url, currency_code=tenant.currency_code, display_template=tenant.display_template, show_hide_appbar=system_config.show_hide_appbar if system_config else True, banners=banners, categories=[PublicCategory(id=category.id, name=category.name, description=category.description, items=grouped[category.id]) for category in categories])

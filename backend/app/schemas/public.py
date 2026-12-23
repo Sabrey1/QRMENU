@@ -32,5 +32,6 @@ class PublicMenu(Schema):
     logo_url: str | None
     currency_code: str
     display_template: str
+    show_hide_appbar: bool = True
     banners: list[PublicBanner] = []
     categories: list[PublicCategory]
