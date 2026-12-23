@@ -79,8 +79,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
         <span class="shop-name">{{ shopName }}</span>
       </a>
       <a v-else href="#top" class="brand">{{ $t('menu') }}</a>
-      <div class="header-actions">
-      <a class="register-link" href="/register">{{ $t('registerTitle') }}</a>
       <details ref="dropdown" class="settings" @keydown.esc.stop.prevent="closeOnEscape">
         <summary class="settings-button" :aria-label="$t('settings')">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.7"/><path d="M19 13.5v-3l-1.8-.6a6 6 0 0 0-.6-1.4l.8-1.7-2.1-2.1-1.7.8a6 6 0 0 0-1.4-.6L11.5 3h-3l-.6 1.9a6 6 0 0 0-1.4.6l-1.7-.8-2.1 2.1.8 1.7a6 6 0 0 0-.6 1.4L1 10.5v3l1.9.6a6 6 0 0 0 .6 1.4l-.8 1.7 2.1 2.1 1.7-.8a6 6 0 0 0 1.4.6l.6 1.9h3l.6-1.9a6 6 0 0 0 1.4-.6l1.7.8 2.1-2.1-.8-1.7a6 6 0 0 0 .6-1.4l1.9-.6Z" stroke="currentColor" stroke-width="1.7" transform="translate(2 0)"/></svg>
@@ -101,7 +99,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
           <button class="open-settings" type="button" @click="openSettings">{{ $t('settings') }}</button>
         </div>
       </details>
-      </div>
     </div>
     <dialog ref="settingsDialog" class="settings-dialog" aria-labelledby="settings-title" @close="returnFocus">
       <div class="dialog-heading"><h2 id="settings-title">{{ $t('settings') }}</h2><button type="button" class="close-dialog" :aria-label="$t('close')" @click="settingsDialog.close()">×</button></div>
@@ -170,10 +167,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
 <style scoped>
 .header { position: relative; z-index: 20; background: #fff; border-bottom: 1px solid #e5e7eb; }
 .header-inner { max-width: 1080px; margin: 0 auto; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 10px; }
-.register-link { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 0 15px; border: 1px solid #285a42; border-radius: 8px; color: #fff; background: #285a42; font-size: .875rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
-.register-link:hover { border-color: #1f4934; background: #1f4934; }
-.register-link:focus-visible { outline: 3px solid #9ac6a3; outline-offset: 3px; }
 .settings { position: relative; }
 .settings-button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #d1d5db; border-radius: 6px; color: #374151; background: #fff; cursor: pointer; list-style: none; }
 .settings-button::-webkit-details-marker { display: none; }
@@ -242,8 +235,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutsideClic
 .header-cambodia .shop-name { color: #70432b; font-size: 1rem; }
 .header-cambodia .settings { z-index: 2; flex-shrink: 0; }
 .header-cambodia .settings-button { color: #80502e; border-color: #d8b781; background: #fffaf0; }
-.header-cambodia .register-link { border-color: #a04d31; background: #a04d31; }
-.header-cambodia .register-link:hover { border-color: #843d26; background: #843d26; }
 html[data-theme='dark'] .header, html[data-theme='dark'] .header-cambodia { color: #edf1ed; background: #1c2521; border-color: #37443b; }
 html[data-theme='dark'] .brand, html[data-theme='dark'] .header-cambodia .shop-name { color: #f1ede1; }
 html[data-theme='dark'] .brand span { color: #b4c1b6; }
