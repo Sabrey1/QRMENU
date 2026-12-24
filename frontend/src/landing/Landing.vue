@@ -26,7 +26,7 @@ const questions = [
   { q: 'What is a QR menu?', a: 'It is a digital version of your menu that guests can open on their phone by scanning a QR code.' },
   { q: 'Can I update my menu later?', a: 'Yes. You can manage your menu items, categories and banners from your shop account.' },
   { q: 'Do my customers need to download an app?', a: 'No. Your menu opens in a web browser on their phone.' },
-  { q: 'Can I choose a different look?', a: 'Yes. Sabrey includes different menu templates for your shop.' },
+  { q: 'Can I choose a different look?', a: 'Yes. Emenu Hub includes different menu templates for your shop.' },
 ]
 
 let revealObserver
@@ -44,7 +44,7 @@ function closeMobileMenu() {
   mobileToggle.value?.focus()
 }
 onMounted(() => {
-  document.title = 'Sabrey — A better menu for the places people love'
+  document.title = 'Emenu Hub — A better menu for the places people love'
   updateScrollTop()
   window.addEventListener('scroll', updateScrollTop, { passive: true })
   if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -80,7 +80,7 @@ onUnmounted(() => {
 
     <header class="site-header" @keydown.esc="closeMobileMenu">
       <div class="header-inner wrap">
-        <a class="brand" href="#top" aria-label="Sabrey home"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>sabrey<span class="brand-dot">.</span></span></a>
+        <a class="brand" href="#top" aria-label="Emenu Hub home"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a>
         <nav class="desktop-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></nav>
         <div class="header-actions"><a class="login-link" :href="`${menuAppUrl}/login`">Log in</a><a class="button button-dark header-cta" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div>
         <div class="mobile-actions"><a class="button button-dark mobile-demo" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a><button ref="mobileToggle" class="mobile-toggle" type="button" :aria-expanded="menuOpen" aria-controls="mobile-nav" :aria-label="menuOpen ? 'Close menu' : 'Open menu'" @click="menuOpen = !menuOpen"><span></span><span></span></button></div>
@@ -117,12 +117,12 @@ onUnmounted(() => {
       <section class="story-section wrap"><div class="story-media"><MediaFrame :media="media.story" label="Made for the places people love" /></div><div class="story-copy"><span class="eyebrow"><span class="eyebrow-dot"></span> MADE FOR YOUR EVERYDAY</span><h2>More time for<br><em>what matters.</em></h2><p>A good menu is just the beginning. Spend less time worrying about the little things and more time making your guests feel welcome.</p><a class="button button-dark" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div></section>
       <section id="faq" class="section wrap faq-section"><div class="faq-intro"><span class="eyebrow"><span class="eyebrow-dot"></span> GOOD TO KNOW</span><h2>A few things<br>you might ask.</h2><p>Everything you need to know to get started.</p></div><div class="faq-list"><details v-for="question in questions" :key="question.q"><summary>{{ question.q }}<span></span></summary><p>{{ question.a }}</p></details></div></section>
       <section id="contact" class="contact-section wrap" aria-labelledby="contact-title">
-        <div class="contact-copy"><span class="eyebrow"><span class="eyebrow-dot"></span> GET IN TOUCH</span><h2 id="contact-title">Let’s talk about<br>your menu.</h2><p>Have a question about Sabrey? Get in touch with us on Telegram.</p></div>
+        <div class="contact-copy"><span class="eyebrow"><span class="eyebrow-dot"></span> GET IN TOUCH</span><h2 id="contact-title">Let’s talk about<br>your menu.</h2><p>Have a question about Emenu Hub? Get in touch with us on Telegram.</p></div>
         <div class="contact-card"><span class="telegram-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 4 3 11l7 2 3 7 3-5 5-11ZM10 13l11-9-8 16" /></svg></span><div><strong>Chat on Telegram</strong><p v-if="contactTelegram.isExample">Example link — add your Telegram username when you’re ready.</p><p v-else>We’d love to hear from you.</p><a class="button button-dark" :href="contactTelegram.url" target="_blank" rel="noopener noreferrer">{{ contactTelegram.isExample ? 'Example Telegram link' : 'Open Telegram' }}</a></div></div>
       </section>
     </main>
 
-    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>sabrey<span class="brand-dot">.</span></span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Sabrey. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
+    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Emenu Hub. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
     <Transition name="back-top"><button v-if="showScrollTop" class="scroll-top" type="button" aria-label="Scroll to top" @click="scrollToTop"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button></Transition>
   </div>
 </template>
