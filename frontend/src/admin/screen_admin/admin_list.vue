@@ -145,6 +145,7 @@ const imageMode = ref('upload')
 const imageUploading = ref(false)
 const imageError = ref('')
 const editable = computed(() => props.kind !== 'account')
+const memberLimitReached = computed(() => props.kind === 'members' && displayRows.value.length >= 3)
 const addLabel = computed(() => ({
   banners: 'adminAddBanner',
   categories: 'adminAddCategory',
@@ -232,7 +233,10 @@ async function mutate(rowToDelete) {
     editingId.value = null
     retry()
   } catch (cause) {
+    const detail = typeof cause.detail === 'string' ? cause.detail : ''
     if (cause.status === 401) signOut()
+    else if (detail.startsWith('Shop limit reached')) message.value = t('shopLimitReached', { count: 2 })
+    else if (detail.startsWith('Shop member limit reached')) message.value = t('memberLimitReached', { count: 3 })
     else message.value = t(cause.status === 403 ? 'adminNoPermission' : 'adminWriteError')
   } finally { saving.value = false }
 }
@@ -324,7 +328,7 @@ function format(value, type, key, row) {
       <span role="status">{{ transferring ? $t('pleaseWait') : excelMessage }}</span>
     </div>
     <div class="list-card">
-      <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t(addLabel) }}</button></div>
+      <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && !memberLimitReached && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t(addLabel) }}</button></div>
       <p v-if="kind === 'shops' && expiryMessage" class="expiry-message" role="status">{{ expiryMessage }}</p>
       <div v-if="searchable && (kind === 'shops' || selectedTenantId)" class="list-search">
         <input v-model="query" type="search" :aria-label="$t('adminSearchList', { list: $t(definition.title) })" :placeholder="$t('adminSearchList', { list: $t(definition.title) })">

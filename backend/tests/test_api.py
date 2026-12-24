@@ -120,7 +120,7 @@ class ApiTests(unittest.TestCase):
         tenant_id = tenant.json()["id"]
         start = datetime.fromisoformat(tenant.json()["trial_started_at"])
         end = datetime.fromisoformat(tenant.json()["trial_ends_at"])
-        self.assertEqual(end - start, timedelta(days=7))
+        self.assertEqual(end - start, timedelta(days=30))
         self.assertEqual(tenant.json()["display_template"], "default_template")
         base = f"/api/tenants/{tenant_id}"
         category = self.client.post(base + "/categories", headers=owner, json={"tenant_id": tenant_id, "name": "Drinks"})
@@ -231,11 +231,34 @@ class ApiTests(unittest.TestCase):
         with patch.object(settings, "supabase_url", ""):
             self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png).status_code, 503)
 
+    def test_shop_and_member_limits(self):
+        owner = self.bootstrap
+        tenant = self.client.get("/api/tenants", headers=owner).json()[0]
+        body = {"name": "Second Shop", "currency_code": "USD"}
+        second = self.client.post("/api/tenants", headers=owner, json=body)
+        self.assertEqual(second.status_code, 201, second.text)
+        third = self.client.post("/api/tenants", headers=owner, json={"name": "Third Shop", "currency_code": "USD"})
+        self.assertEqual(third.status_code, 409)
+        self.assertIn("Shop limit reached", third.json()["detail"])
+        with next(self.client.app.dependency_overrides[get_db]()) as db:
+            users = [User(name=f"Member {i}", email=f"limit-member-{i}@example.com", password_hash="unused", is_active=True, is_approved=True) for i in range(3)]
+            db.add_all(users)
+            db.commit()
+            user_ids = [user.id for user in users]
+        base = f"/api/tenants/{tenant['id']}/members"
+        for index, user_id in enumerate(user_ids[:2]):
+            response = self.client.post(base, headers=owner, json={"tenant_id": tenant["id"], "user_id": user_id, "role": "member"})
+            self.assertEqual(response.status_code, 201, response.text)
+        full = self.client.post(base, headers=owner, json={"tenant_id": tenant["id"], "user_id": user_ids[2], "role": "member"})
+        self.assertEqual(full.status_code, 409)
+        self.assertIn("Shop member limit reached", full.json()["detail"])
+
     def test_generated_shop_domains(self):
         _, owner = self.register_and_login("domains@example.com")
+        _, other_owner = self.register_and_login("domains2@example.com")
         body = {"name": "My Cafe", "currency_code": "THB"}
         first = self.client.post("/v1/api/tenants", headers=owner, json=body)
-        second = self.client.post("/v1/api/tenants", headers=owner, json=body)
+        second = self.client.post("/v1/api/tenants", headers=other_owner, json=body)
         self.assertEqual(first.status_code, 201, first.text)
         self.assertEqual(first.json()["slug"], "my-cafe")
         self.assertEqual(first.json()["menu_url"], "https://my-cafe.sabrey.xyz")

@@ -80,10 +80,10 @@ onUnmounted(() => {
       <div class="header-inner wrap">
         <a class="brand" href="#top" aria-label="Emenu Hub home"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a>
         <nav class="desktop-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></nav>
-        <div class="header-actions"><a class="login-link" :href="`${menuAppUrl}/login`">Log in</a><a class="button button-dark header-cta" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div>
+        <div class="header-actions"><a class="login-link" :href="`${menuAppUrl}/login`">Log in</a><a class="button button-dark header-cta" :href="`${menuAppUrl}/register`">Register</a><a class="button button-outline header-cta" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div>
         <div class="mobile-actions"><a class="button button-dark mobile-demo" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a><button ref="mobileToggle" class="mobile-toggle" type="button" :aria-expanded="menuOpen" aria-controls="mobile-nav" :aria-label="menuOpen ? 'Close menu' : 'Open menu'" @click="menuOpen = !menuOpen"><span></span><span></span></button></div>
       </div>
-      <nav v-show="menuOpen" id="mobile-nav" class="mobile-nav wrap" aria-label="Mobile navigation"><a href="#features" @click="menuOpen = false">Features</a><a href="#how-it-works" @click="menuOpen = false">How it works</a><a href="#preview" @click="menuOpen = false">Menu preview</a><a href="#faq" @click="menuOpen = false">FAQs</a><a href="#contact" @click="menuOpen = false">Contact</a><a :href="`${menuAppUrl}/login`">Log in</a></nav>
+      <nav v-show="menuOpen" id="mobile-nav" class="mobile-nav wrap" aria-label="Mobile navigation"><a href="#features" @click="menuOpen = false">Features</a><a href="#how-it-works" @click="menuOpen = false">How it works</a><a href="#preview" @click="menuOpen = false">Menu preview</a><a href="#faq" @click="menuOpen = false">FAQs</a><a href="#contact" @click="menuOpen = false">Contact</a><a :href="`${menuAppUrl}/login`">Log in</a><a :href="`${menuAppUrl}/register`" @click="menuOpen = false">Register</a></nav>
     </header>
 
     <main id="top" tabindex="-1">
@@ -120,7 +120,7 @@ onUnmounted(() => {
       </section>
     </main>
 
-    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Emenu Hub. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
+    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/register`">Register</a><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Emenu Hub. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
     <Transition name="back-top"><button v-if="showScrollTop" class="scroll-top" type="button" aria-label="Scroll to top" @click="scrollToTop"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button></Transition>
   </div>
 </template>

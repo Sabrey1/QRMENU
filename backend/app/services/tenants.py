@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from app.services.common import commit
 
 RESERVED_SLUGS = {"www", "api", "admin", "app", "mail", "ftp", "support"}
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+MAX_SHOPS_PER_USER = 2
 
 
 def validate_slug(slug: str) -> str:
@@ -87,8 +88,14 @@ def add_for_owner(db: Session, data: TenantCreate, user: User) -> Tenant:
     values = data.model_dump()
     values["slug"] = validate_slug(data.slug) if data.slug is not None else generate_slug(db, data.name)
     ensure_slug_available(db, values["slug"])
+    if user.role != "developer":
+        owned = db.scalar(select(func.count()).select_from(Tenant_Member).where(
+            Tenant_Member.user_id == user.id, Tenant_Member.role == "owner"
+        ))
+        if owned >= MAX_SHOPS_PER_USER:
+            raise HTTPException(status_code=409, detail=f"Shop limit reached: maximum {MAX_SHOPS_PER_USER} shops per account")
     trial_start = datetime.now(timezone.utc).replace(tzinfo=None)
-    tenant = Tenant(**values, trial_started_at=trial_start, trial_ends_at=trial_start + timedelta(days=7))
+    tenant = Tenant(**values, trial_started_at=trial_start, trial_ends_at=trial_start + timedelta(days=30))
     db.add(tenant)
     db.flush()
     db.add(Tenant_Member(tenant_id=tenant.id, user_id=user.id, role="owner"))

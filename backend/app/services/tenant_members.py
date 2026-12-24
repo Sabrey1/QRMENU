@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.tenant_members import Tenant_Member
@@ -7,6 +7,8 @@ from app.models.users import User
 from app.schemas.tenant_members import TenantMemberCreate, TenantMemberListEntry, TenantMemberUpdate
 from app.services.common import commit
 from app.services.tenants import require_membership
+
+MAX_MEMBERS_PER_SHOP = 3
 
 
 def require_owner(db: Session, tenant_id: int, user: User) -> None:
@@ -46,6 +48,9 @@ def create(db: Session, tenant_id: int, data: TenantMemberCreate) -> Tenant_Memb
     validate_role(data.role)
     if not db.get(User, data.user_id):
         raise HTTPException(status_code=404, detail="User not found")
+    count = db.scalar(select(func.count()).select_from(Tenant_Member).where(Tenant_Member.tenant_id == tenant_id))
+    if count >= MAX_MEMBERS_PER_SHOP:
+        raise HTTPException(status_code=409, detail=f"Shop member limit reached: maximum {MAX_MEMBERS_PER_SHOP} members per shop")
     member = Tenant_Member(**data.model_dump())
     db.add(member)
     commit(db)

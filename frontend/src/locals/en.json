@@ -23,6 +23,8 @@
   "deletePrompt": "Delete this record?",
   "deleteShopPrompt": "Permanently delete this shop, its menu, banners and memberships?",
   "adminWriteError": "Could not save this change. Check the fields and any related records.",
+  "shopLimitReached": "You can have at most {count} shops per account.",
+  "memberLimitReached": "This shop can have at most {count} members.",
   "menu": "Menu",
   "language": "Language",
   "settings": "Settings",
@@ -191,7 +193,7 @@
   "registerConflict": "This email is already registered or the shop address is unavailable. Sign in or try again.",
   "registerInvalid": "Check your details. Passwords must be 8 to 128 characters.",
   "registerCreated": "Your account and shop were created. Sign in to continue.",
-  "registerPendingApproval": "Registration submitted. A developer must approve your account before you can sign in.",
+  "registerPendingApproval": "Your account has been created with a 1-month free trial. It is currently pending developer approval. Once approved, you can sign in. To continue using Emenu Hub after your trial ends, please contact the developer.",
   "loginPendingApproval": "Your account is waiting for developer approval.",
   "authTagline": "Your menu, beautifully shared."
 }
