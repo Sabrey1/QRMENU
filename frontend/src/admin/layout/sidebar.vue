@@ -1,11 +1,14 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '../../services/api-services'
 import { adminToken, adminUser, setAdminSession } from '../../services/admin-session'
+import { setLocale } from '../../i18n'
 import '../../settings'
 
 const router = useRouter()
+const { locale } = useI18n({ useScope: 'global' })
 const mobileLayout = window.matchMedia('(max-width: 760px)')
 const sidebarOpen = ref(!mobileLayout.matches)
 const isMobile = ref(mobileLayout.matches)
@@ -96,7 +99,16 @@ onMounted(loadTenants)
           </select>
           <span v-else class="shop-name">{{ loadingTenants ? $t('adminLoading') : selectedTenant?.name || $t('adminNoShops') }}</span>
         </div>
-        <div class="account"><span class="account-avatar">{{ (adminUser?.name || '?').charAt(0).toUpperCase() }}</span><span class="account-name">{{ adminUser?.name }}</span></div>
+        <div class="topbar-actions">
+          <label class="language-picker">
+            <span class="sr-only">{{ $t('language') }}</span>
+            <select :value="locale" :aria-label="$t('language')" @change="setLocale($event.target.value)">
+              <option value="en">English</option>
+              <option value="km">ភាសាខ្មែរ</option>
+            </select>
+          </label>
+          <div class="account"><span class="account-avatar">{{ (adminUser?.name || '?').charAt(0).toUpperCase() }}</span><span class="account-name">{{ adminUser?.name }}</span></div>
+        </div>
       </header>
       <main class="content"><RouterView /></main>
     </div>
@@ -126,6 +138,11 @@ onMounted(loadTenants)
 .shop-label { color: #697970; font-size: .8rem; white-space: nowrap; }
 .shop-name { color: #263b2e; font-size: .875rem; font-weight: 600; }
 .shop-select { min-width:0; max-width:220px; padding:8px; border:1px solid #bdcec2; border-radius:8px; background:transparent; font-family:inherit; }
+.topbar-actions { display: flex; align-items: center; gap: 14px; flex: none; }
+.language-picker { display: flex; align-items: center; gap: 6px; color: #5d6b61; font-size: .875rem; }
+.language-picker select { max-width: 140px; padding: 7px 8px; border: 1px solid #bdcec2; border-radius: 8px; background: #fff; color: #263b2e; font: inherit; cursor: pointer; }
+.language-picker select:focus-visible { outline: 3px solid #55966b; outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .account { display: flex; align-items: center; gap: 9px; font-size: .875rem; font-weight: 600; }
 .account-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #315d40; background: #e5f2e7; }
 .content { max-width: 1500px; margin: 0 auto; padding: 36px 32px 64px; }
@@ -135,6 +152,9 @@ onMounted(loadTenants)
   .brand { padding-right:42px; overflow-wrap:anywhere; }
   .drawer-close { position:absolute; top:16px; right:10px; width:44px; height:44px; color:white; background:transparent; border:0; font-size:1.6rem; cursor:pointer; }
   .topbar { padding:12px 16px; }
+  .topbar-actions { gap:8px; }
+  .language-picker { gap:4px; }
+  .language-picker select { max-width:112px; padding:6px; font-size:.8rem; }
   .content { padding:26px 16px 48px; }
   .account-name { display:none; }
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, apiRequest, ApiError, transferExcel } from '../../services/api-services'
+import { api, apiRequest, ApiError, transferExcel, uploadImage } from '../../services/api-services'
 import { adminToken, adminUser } from '../../services/admin-session'
 import categoryTemplate from '../../assets/templates/categories-template.xlsx?url'
 import menuItemTemplate from '../../assets/templates/menu-items-template.xlsx?url'
@@ -39,7 +39,7 @@ const selectedTenant = computed(() => tenants.value.find(tenant => String(tenant
 const definitions = {
   banners: { title: 'adminBanners', description: 'adminBannersHelp', fetch: api.listBanners, columns: [['image_url', 'adminImage', 'image'], ['alt_text', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
   categories: { title: 'adminCategories', description: 'adminCategoriesHelp', fetch: api.listCategories, columns: [['name', 'adminName'], ['description', 'adminDescription'], ['sort_order', 'adminOrder'], ['is_active', 'adminStatus', 'status']] },
-  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'adminCategoryId'], ['price', 'adminPrice', 'currencyPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
+  items: { title: 'adminItems', description: 'adminItemsHelp', fetch: api.listMenuItems, columns: [['image_url', 'adminImage', 'image'], ['name', 'adminName'], ['category_id', 'itemCategory'], ['price', 'adminPrice', 'currencyPrice'], ['is_available', 'adminAvailable', 'status'], ['is_active', 'adminStatus', 'status']] },
   shops: { title: 'adminShops', description: 'adminShopsHelp', columns: [['name', 'adminName'], ['slug', 'adminSlug'], ['currency_code', 'adminCurrency'], ['display_template', 'displayTemplate'], ['access_status', 'adminAccessStatus', 'accessStatus'], ['is_published', 'adminPublished', 'status']] },
   members: { title: 'adminMembers', description: 'adminMembersHelp', fetch: api.listMembers, columns: [['user_id', 'adminUserId'], ['role', 'adminRole'], ['created_at', 'adminJoined', 'date']] },
   account: { title: 'adminAccount', description: 'adminAccountHelp', columns: [['name', 'adminName'], ['email', 'email'], ['is_active', 'adminStatus', 'status'], ['created_at', 'adminJoined', 'date']] },
@@ -141,7 +141,17 @@ const saving = ref(false)
 const message = ref('')
 const expiryMessage = ref('')
 const expiryBusy = ref(false)
+const imageMode = ref('upload')
+const imageUploading = ref(false)
+const imageError = ref('')
 const editable = computed(() => props.kind !== 'account')
+const addLabel = computed(() => ({
+  banners: 'adminAddBanner',
+  categories: 'adminAddCategory',
+  items: 'adminAddItem',
+  shops: 'adminAddShop',
+  members: 'adminAddMember',
+}[props.kind] || 'adminAdd'))
 const fields = computed(() => {
   if (props.kind === 'members') {
     const role = ['role', 'adminRole']
@@ -153,6 +163,9 @@ const fields = computed(() => {
 async function startEdit(row = {}) {
   openActions.value = null
   message.value = ''
+  imageError.value = ''
+  imageUploading.value = false
+  imageMode.value = ['banners', 'items'].includes(props.kind) && row.image_url ? 'url' : 'upload'
   editingId.value = row.id || null
   const itemCurrency = selectedTenant.value?.currency_code || 'KHR'
   const defaults = { currency_code: 'KHR', currency: itemCurrency, currency_symbol: { KHR: '\u17db', USD: '$' }[itemCurrency] || itemCurrency, display_template: 'default_template', role: 'member', sort_order: 0 }
@@ -176,6 +189,29 @@ async function startEdit(row = {}) {
 }
 function updateItemCurrency(currency) {
   if (editor.value) editor.value.currency_symbol = { KHR: '\u17db', USD: '$' }[currency] || currency
+}
+async function uploadEditorImage(event) {
+  const file = event.target.files?.[0]
+  if (!file || imageUploading.value) return
+  imageError.value = ''
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+    imageError.value = 'uploadImageError'
+    event.target.value = ''
+    return
+  }
+  imageUploading.value = true
+  const form = editor.value
+  try {
+    const result = await uploadImage(selectedTenantId.value, props.kind, file, adminToken.value)
+    if (editor.value === form) form.image_url = result.url
+  } catch (cause) {
+    if (editor.value !== form) return
+    if (cause.status === 401) signOut()
+    else imageError.value = 'uploadImageError'
+  } finally {
+    imageUploading.value = false
+    event.target.value = ''
+  }
 }
 async function mutate(rowToDelete) {
   openActions.value = null
@@ -231,24 +267,43 @@ function format(value, type, key, row) {
 <template>
   <section class="list-page">
     <p v-if="message && !editor" role="alert">{{ message }}</p>
-    <dialog ref="dialog" aria-labelledby="editor-heading" @cancel="saving && $event.preventDefault()" @close="editor = null; message = ''">
+    <dialog ref="dialog" aria-labelledby="editor-heading" @cancel="saving && $event.preventDefault()" @close="editor = null; message = ''; imageError = ''; imageUploading = false">
       <header class="editor-head"><h2 id="editor-heading">{{ $t(editingId ? 'adminEdit' : 'adminAdd') }} · {{ $t(definition.title) }}</h2></header>
       <p v-if="message" role="alert">{{ message }}</p>
     <form v-if="editor" class="editor" @submit.prevent="mutate()">
-      <label v-for="[key,label,type] in fields" :key="key" :class="{ wide: ['name', 'description', 'image_url', 'alt_text'].includes(key), toggle: type === 'status' }">{{ $t(key === 'category_id' ? 'itemCategory' : label) }}
-        <input v-if="type === 'status'" v-model="editor[key]" type="checkbox">
-        <select v-else-if="key === 'category_id'" v-model="editor.category_id" required :disabled="!categories.length">
-          <option disabled value="">{{ $t(categoryHint) }}</option>
-          <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
-        </select>
-        <textarea v-else-if="key === 'description'" v-model="editor[key]" rows="3" maxlength="500"></textarea>
-        <select v-else-if="key === 'role'" v-model="editor[key]"><option>admin</option><option>member</option></select>
-        <select v-else-if="key === 'currency'" v-model="editor.currency" @change="updateItemCurrency(editor.currency)"><option value="KHR">KHR</option><option value="USD">USD</option></select>
-        <input v-else v-model="editor[key]" :type="['sort_order','user_id','category_id','price'].includes(key) ? 'number' : key === 'image_url' ? 'url' : 'text'" :step="key === 'price' ? '0.01' : '1'" :required="['name','user_id','price','category_id','currency_code','currency','currency_symbol','display_template'].includes(key) || (kind === 'banners' && key === 'image_url')">
-      </label>
+      <template v-for="[key,label,type] in fields" :key="key">
+        <div v-if="['banners', 'items'].includes(kind) && key === 'image_url'" class="wide image-field">
+          <span class="field-label">{{ $t(label) }}</span>
+          <div class="image-mode" role="group" :aria-label="$t('adminImageSource')">
+            <button type="button" :class="{ active: imageMode === 'upload' }" :aria-pressed="imageMode === 'upload'" @click="imageMode = 'upload'">{{ $t('uploadImage') }}</button>
+            <button type="button" :class="{ active: imageMode === 'url' }" :aria-pressed="imageMode === 'url'" @click="imageMode = 'url'">{{ $t('imageUrl') }}</button>
+          </div>
+          <input v-if="imageMode === 'upload'" type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="imageUploading" @change="uploadEditorImage">
+          <input v-else v-model="editor.image_url" type="url" placeholder="https://example.com/banner.jpg" required>
+          <p v-if="imageUploading" role="status">{{ $t('uploadingImage') }}</p>
+          <p v-if="imageError" class="image-error" role="alert">{{ $t(imageError) }}</p>
+          <img v-if="editor.image_url" class="image-preview" :src="editor.image_url" :alt="$t('adminImage')">
+        </div>
+        <label v-else :class="{ wide: ['name', 'description', 'image_url', 'alt_text'].includes(key), toggle: type === 'status' }">{{ $t(key === 'category_id' ? 'itemCategory' : label) }}
+          <input v-if="type === 'status'" v-model="editor[key]" type="checkbox">
+          <select v-else-if="key === 'category_id'" v-model="editor.category_id" required :disabled="!categories.length">
+            <option disabled value="">{{ $t(categoryHint) }}</option>
+            <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
+          </select>
+          <textarea v-else-if="key === 'description'" v-model="editor[key]" rows="3" maxlength="500"></textarea>
+          <select v-else-if="key === 'role'" v-model="editor[key]"><option>admin</option><option>member</option></select>
+          <select v-else-if="key === 'currency'" v-model="editor.currency" @change="updateItemCurrency(editor.currency)"><option value="KHR">KHR</option><option value="USD">USD</option></select>
+          <select v-else-if="key === 'display_template'" v-model="editor.display_template" required>
+            <option value="default_template">{{ $t('defaultTemplate') }}</option>
+            <option value="cosmetic_template">{{ $t('cosmeticTemplate') }}</option>
+            <option value="cambodia_template">{{ $t('cambodiaTemplate') }}</option>
+          </select>
+          <input v-else v-model="editor[key]" :type="['sort_order','user_id','category_id','price'].includes(key) ? 'number' : key === 'image_url' ? 'url' : 'text'" :step="key === 'price' ? '0.01' : '1'" :required="['name','user_id','price','category_id','currency_code','currency','currency_symbol','display_template'].includes(key) || (kind === 'banners' && key === 'image_url')">
+        </label>
+      </template>
       <footer class="editor-actions">
         <button type="button" :disabled="saving" @click="dialog.close()">{{ $t('adminCancel') }}</button>
-        <button class="save" :disabled="saving || (kind === 'items' && !categories.length)">{{ $t(saving ? 'pleaseWait' : 'adminSave') }}</button>
+        <button class="save" :disabled="saving || imageUploading || (kind === 'items' && !categories.length) || (kind === 'banners' && !editor.image_url)">{{ $t(saving ? 'pleaseWait' : 'adminSave') }}</button>
       </footer>
     </form>
     </dialog>
@@ -269,7 +324,7 @@ function format(value, type, key, row) {
       <span role="status">{{ transferring ? $t('pleaseWait') : excelMessage }}</span>
     </div>
     <div class="list-card">
-      <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t('adminAdd') }}</button></div>
+      <div class="list-heading"><h1>{{ $t(definition.title) }}</h1><span v-if="!displayLoading && !displayError" class="count">{{ filteredRows.length }}</span><button v-if="editable && !displayError && (kind === 'shops' || selectedTenantId)" @click="startEdit()">{{ $t(addLabel) }}</button></div>
       <p v-if="kind === 'shops' && expiryMessage" class="expiry-message" role="status">{{ expiryMessage }}</p>
       <div v-if="searchable && (kind === 'shops' || selectedTenantId)" class="list-search">
         <input v-model="query" type="search" :aria-label="$t('adminSearchList', { list: $t(definition.title) })" :placeholder="$t('adminSearchList', { list: $t(definition.title) })">
@@ -373,8 +428,15 @@ dialog::backdrop { background:rgb(12 29 22 / 55%); backdrop-filter:blur(3px); }
 .editor-head h2 { margin:0; font-size:1.4rem; font-weight:650; }
 dialog > p { margin:16px 28px 0; color:#913e30; }
 .editor { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:24px 28px 0; }
-.editor label { display:grid; align-content:start; gap:7px; color:#395344; font-size:.875rem; font-weight:600; }
+.editor label, .editor .image-field { display:grid; align-content:start; gap:7px; color:#395344; font-size:.875rem; font-weight:600; }
 .editor .wide,.editor-actions { grid-column:1/-1; }
+.editor .image-mode { display:flex; gap:4px; width:fit-content; padding:3px; border:1px solid #bacbbf; border-radius:9px; background:#f1f6f1; }
+.editor .image-mode button { padding:7px 14px; border:0; border-radius:6px; background:transparent; color:#395344; font-weight:600; }
+.editor .image-mode button.active { background:#285a42; color:#fff; }
+.editor .image-mode button:disabled { opacity:.6; cursor:wait; }
+.editor .image-preview { display:block; max-width:100%; max-height:180px; object-fit:contain; border:1px solid #dee7df; border-radius:9px; background:#f8faf8; }
+.editor .image-error { margin:0; color:#a51e2b; font-weight:500; }
+.editor p[role="status"] { margin:0; color:#54745e; font-weight:500; }
 .editor input,.editor select,.editor textarea { box-sizing:border-box; width:100%; min-width:0; padding:10px 12px; border:1px solid #bacbbf; border-radius:9px; background:white; color:#20382a; font:inherit; font-weight:400; }
 .editor textarea { resize:vertical; }
 .editor :focus-visible { outline:3px solid #86bc99; outline-offset:2px; }

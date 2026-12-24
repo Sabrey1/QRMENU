@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     rate_limit_register_per_hour: int = Field(default=5, gt=0)
     serve_frontend: bool = False
     frontend_dist_dir: Path = BASE_DIR.parent / "frontend" / "dist"
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_secret_key: str = ""
+    supabase_banner_bucket: str = "BannerImage"
+    supabase_menu_items_bucket: str = "MenuItems"
     # enable_docs: bool = False
     enable_docs: bool = True
     # Comma-separated CIDRs of reverse proxies whose forwarded headers are trusted.

@@ -1,7 +1,7 @@
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import jwt
 os.environ.setdefault("DB_USER", "test_user")
@@ -184,6 +184,52 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.patch(base + f"/members/{membership.json()['id']}", headers=owner, json={"role": "owner"}).status_code, 422)
         self.assertEqual(self.client.delete(base + f"/members/{membership.json()['id']}", headers=owner).status_code, 204)
         self.assertEqual(self.client.get(base, headers=member).status_code, 404)
+
+    def test_banner_image_upload(self):
+        owner = self.bootstrap
+        tenant = self.client.get("/api/tenants", headers=owner).json()[0]
+        base = f"/api/tenants/{tenant['id']}"
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={"Content-Type": "image/png"}, content=png).status_code, 401)
+        with patch("app.api.v1.routers.uploads.httpx.post") as post, \
+                patch.object(settings, "supabase_url", "https://demo.supabase.co"), \
+                patch.object(settings, "supabase_service_role_key", "service-role-secret"), \
+                patch.object(settings, "supabase_secret_key", ""), \
+                patch.object(settings, "supabase_banner_bucket", "BannerImage"), \
+                patch.object(settings, "supabase_menu_items_bucket", "MenuItems"):
+            post.return_value = Mock(status_code=200)
+            uploaded = self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png)
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            url = uploaded.json()["url"]
+            self.assertTrue(url.startswith(f"https://demo.supabase.co/storage/v1/object/public/BannerImage/tenants/{tenant['id']}/"), url)
+            self.assertTrue(url.endswith(".png"), url)
+            self.assertEqual(post.call_args.args[0], url.replace("/object/public/", "/object/"))
+            self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer service-role-secret")
+            self.assertEqual(post.call_args.kwargs["headers"]["apikey"], "service-role-secret")
+            self.assertEqual(post.call_args.kwargs["headers"]["Content-Type"], "image/png")
+            self.assertEqual(post.call_args.kwargs["content"], png)
+            banner = self.client.post(base + "/banners", headers=owner, json={"image_url": url, "alt_text": "Promo"})
+            self.assertEqual(banner.status_code, 201, banner.text)
+            self.assertEqual(self.client.get(f"/v1/api/public/menus/{tenant['slug']}").json()["banners"][0]["image_url"], url)
+            post.reset_mock()
+            item_upload = self.client.post(base + "/uploads/items/image", headers={**owner, "Content-Type": "image/png"}, content=png)
+            self.assertEqual(item_upload.status_code, 201, item_upload.text)
+            self.assertTrue(item_upload.json()["url"].startswith(f"https://demo.supabase.co/storage/v1/object/public/MenuItems/tenants/{tenant['id']}/"))
+            self.assertEqual(post.call_count, 1)
+            post.reset_mock()
+            self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=b"<script>alert(1)</script>").status_code, 422)
+            self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/svg+xml"}, content=b"<svg></svg>").status_code, 422)
+            self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png + b"\x00" * 5_000_000).status_code, 413)
+            post.assert_not_called()
+            post.return_value = Mock(status_code=500)
+            self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png).status_code, 502)
+            post.return_value = Mock(status_code=200)
+            with patch.object(settings, "supabase_secret_key", "sb_secret_demo"), patch.object(settings, "supabase_service_role_key", ""):
+                self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png).status_code, 201)
+                self.assertEqual(post.call_args.kwargs["headers"]["apikey"], "sb_secret_demo")
+                self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+        with patch.object(settings, "supabase_url", ""):
+            self.assertEqual(self.client.post(base + "/uploads/banners/image", headers={**owner, "Content-Type": "image/png"}, content=png).status_code, 503)
 
     def test_generated_shop_domains(self):
         _, owner = self.register_and_login("domains@example.com")

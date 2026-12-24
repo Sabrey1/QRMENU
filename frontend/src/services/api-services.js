@@ -32,6 +32,18 @@ export async function apiRequest(path, { method = 'GET', token, body, responseTy
   return responseType === 'blob' ? response.blob() : response.json()
 }
 
+export async function uploadImage(tenantId, kind, file, token) {
+  const url = API_BASE + '/tenants/' + encodeURIComponent(tenantId) + '/uploads/' + encodeURIComponent(kind) + '/image'
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': file.type, Accept: 'application/json' }
+  const response = await fetch(url, { method: 'POST', headers, body: file })
+  if (!response.ok) {
+    const error = new ApiError(response.status)
+    error.detail = (await response.json().catch(() => ({}))).detail
+    throw error
+  }
+  return response.json()
+}
+
 export async function transferExcel(tenantId, kind, action, token, file) {
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const url = API_BASE + '/tenants/' + encodeURIComponent(tenantId) + '/excel/' + kind
