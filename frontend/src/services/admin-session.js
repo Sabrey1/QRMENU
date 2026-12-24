@@ -2,14 +2,38 @@ import { ref } from 'vue'
 import { api, ApiError } from './api-services.js'
 
 const storageKey = 'sabrey-admin-token'
+
+function cookieDomain() {
+  if (typeof location === 'undefined') return ''
+  const hostname = location.hostname.toLowerCase()
+  return hostname === 'sabrey.xyz' || hostname.endsWith('.sabrey.xyz') ? '; Domain=.sabrey.xyz' : ''
+}
+
+function readTokenCookie() {
+  if (typeof document === 'undefined') return ''
+  const prefix = `${storageKey}=`
+  const row = document.cookie.split('; ').find((item) => item.startsWith(prefix))
+  if (!row) return ''
+  try { return decodeURIComponent(row.slice(prefix.length)) } catch { return '' }
+}
+
+function writeTokenCookie(token) {
+  if (typeof document === 'undefined') return
+  const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : ''
+  const value = token ? encodeURIComponent(token) : ''
+  const expiry = token ? '' : '; Max-Age=0'
+  document.cookie = `${storageKey}=${value}; Path=/; SameSite=Lax${secure}${cookieDomain()}${expiry}`
+}
+
 let savedToken = ''
-try { savedToken = sessionStorage.getItem(storageKey) || '' } catch { /* Use an in-memory session. */ }
+try { savedToken = readTokenCookie() || sessionStorage.getItem(storageKey) || '' } catch { /* Use an in-memory session. */ }
 export const adminToken = ref(savedToken)
 export const adminUser = ref(null)
 
 export function setAdminSession(token) {
   adminToken.value = token
   adminUser.value = null
+  writeTokenCookie(token)
   try {
     if (token) sessionStorage.setItem(storageKey, token)
     else sessionStorage.removeItem(storageKey)

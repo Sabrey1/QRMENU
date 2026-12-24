@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Home from '../view/Home/home.vue'
+import RootView from '../view/RootView.vue'
 import Login from '../view/auth/login.vue'
 import AdminLayout from '../admin/layout/sidebar.vue'
 import BannerList from '../admin/screen_admin/banner/banner_list.vue'
@@ -13,11 +13,12 @@ import SystemConfig from '../admin/screen_admin/system_config/system_config.vue'
 import PendingUsers from '../admin/screen_admin/user/pending_users.vue'
 import AdminNotFound from '../admin/screen_admin/not_found.vue'
 import { adminGuard } from '../services/admin-session'
+import { isLandingHost } from '../services/hosts'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: Home },
+    { path: '/', component: RootView },
     { path: '/login', component: Login },
     { path: '/register', component: Login },
     { path: '/admin', component: AdminLayout, meta: { requiresAuth: true }, children: [
@@ -37,6 +38,10 @@ const router = createRouter({
   ],
 })
 
+router.beforeEach((to) => {
+  if (isLandingHost && to.path.startsWith('/admin')) return { path: '/' }
+  return true
+})
 router.beforeEach(adminGuard)
 
 export default router

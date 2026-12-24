@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '../../services/api-services'
 import { setAdminSession, safeAdminRedirect } from '../../services/admin-session'
+import { isLocal, shopHostSlug, shopAdminUrl } from '../../services/hosts'
 import { setLocale } from '../../i18n'
 import '../../settings'
 
@@ -21,8 +22,25 @@ const error = ref(route.query.sessionError ? 'templateRequestFailed' : '')
 const status = ref('')
 watch(isRegister, () => { error.value = ''; status.value = ''; password.value = ''; registered.value = false })
 const menuUrl = route.query.shop ? `/?shop=${encodeURIComponent(route.query.shop)}` : '/'
-const hostnameShop = window.location.hostname.toLowerCase().match(/^([a-z0-9-]+)\.sabrey\.xyz$/)?.[1]
-const requestedShop = ref(hostnameShop || (typeof route.query.shop === 'string' ? route.query.shop : ''))
+const requestedShop = ref(shopHostSlug || (typeof route.query.shop === 'string' ? route.query.shop : ''))
+const shopChoices = ref([])
+const selectingShop = ref(false)
+
+function chooseShop(tenant) {
+  const target = safeAdminRedirect(route.query.redirect)
+  if (isLocal) {
+    shopChoices.value = []
+    router.replace(target)
+    return
+  }
+  selectingShop.value = true
+  window.location.assign(shopAdminUrl(tenant.slug, target))
+}
+function cancelShopSelection() {
+  shopChoices.value = []
+  selectingShop.value = false
+  setAdminSession('')
+}
 
 async function signIn() {
   if (busy.value) return
@@ -45,9 +63,24 @@ async function signIn() {
       return
     }
     const result = await api.login(email.value.trim(), password.value, requestedShop.value)
-    setAdminSession(result.access_token)
+    const token = result.access_token
     password.value = ''
-    await router.replace(safeAdminRedirect(route.query.redirect))
+    setAdminSession(token)
+    if (shopHostSlug) {
+      await router.replace(safeAdminRedirect(route.query.redirect))
+      return
+    }
+    const tenants = await api.listTenants(token)
+    if (!tenants.length) {
+      setAdminSession('')
+      error.value = 'noShopAccess'
+      return
+    }
+    if (tenants.length === 1) {
+      chooseShop(tenants[0])
+      return
+    }
+    shopChoices.value = tenants
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 409) error.value = 'registerConflict'
     else if (cause instanceof ApiError && cause.status === 422) error.value = 'registerInvalid'
@@ -121,6 +154,18 @@ async function signIn() {
         </div>
       </div>
     </section>
+    <div v-if="shopChoices.length" class="shop-modal-backdrop" @click.self="cancelShopSelection">
+      <div class="shop-modal" role="dialog" aria-modal="true" aria-labelledby="choose-shop-title">
+        <h2 id="choose-shop-title">{{ $t('chooseShopTitle') }}</h2>
+        <p>{{ $t('chooseShopHelp') }}</p>
+        <div class="shop-choices">
+          <button v-for="tenant in shopChoices" :key="tenant.id" type="button" class="shop-choice" :disabled="selectingShop" @click="chooseShop(tenant)">
+            <strong>{{ tenant.name }}</strong><span>{{ tenant.slug }}.sabrey.xyz</span>
+          </button>
+        </div>
+        <button type="button" class="shop-cancel" :disabled="selectingShop" @click="cancelShopSelection">{{ $t('adminCancel') }}</button>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -157,6 +202,20 @@ h1 { margin: 24px 0 8px; font-size: 1.75rem; line-height: 1.25; letter-spacing: 
 .back-link { display: block; margin-top: 24px; text-align: center; color: #56705d; font-size: .875rem; text-decoration: none; }
 .back-link:hover { text-decoration: underline; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.shop-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgb(12 29 22 / 55%); backdrop-filter: blur(3px); }
+.shop-modal { width: min(100%, 420px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 26px; border-radius: 18px; background: #fff; color: #1f2923; box-shadow: 0 24px 70px rgb(16 43 36 / 28%); }
+.shop-modal h2 { margin: 0 0 8px; font-size: 1.35rem; letter-spacing: -.03em; }
+.shop-modal > p { margin: 0 0 18px; color: #728077; line-height: 1.55; }
+.shop-choices { display: grid; gap: 10px; }
+.shop-choice { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border: 1px solid #d9e1da; border-radius: 10px; background: #f8faf8; color: #234b36; text-align: left; cursor: pointer; }
+.shop-choice:hover:not(:disabled) { border-color: #598466; background: #edf5ee; }
+.shop-choice strong { font-size: .95rem; }
+.shop-choice span { color: #728077; font-size: .8rem; }
+.shop-choice:disabled, .shop-cancel:disabled { opacity: .6; cursor: wait; }
+.shop-cancel { width: 100%; min-height: 44px; margin-top: 16px; border: 1px solid #e8a8ae; border-radius: 9px; background: #fff1f2; color: #a51e2b; font: inherit; font-weight: 600; cursor: pointer; }
+:global(html[data-theme='dark']) .shop-modal { background: #121b15; color: #edf3ee; }
+:global(html[data-theme='dark']) .shop-modal > p, :global(html[data-theme='dark']) .shop-choice span { color: #a8b8ac; }
+:global(html[data-theme='dark']) .shop-choice { border-color: #2b3c30; background: #19261d; color: #dce9df; }
 :global(html[data-theme='dark']) .login-page { background: #000; color: #edf3ee; }
 :global(html[data-theme='dark']) .language, :global(html[data-theme='dark']) .intro, :global(html[data-theme='dark']) .success p { color: #a8b8ac; }
 :global(html[data-theme='dark']) .login-card { background: #121b15; border-color: #2b3c30; }

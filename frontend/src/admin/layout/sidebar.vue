@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '../../services/api-services'
 import { adminToken, adminUser, setAdminSession } from '../../services/admin-session'
+import { isLocal, shopHostSlug, shopAdminUrl } from '../../services/hosts'
 import { setLocale } from '../../i18n'
 import '../../settings'
 
@@ -54,12 +55,28 @@ function signOut() {
   setAdminSession('')
   router.replace('/login')
 }
+function switchShop(id) {
+  const tenant = tenants.value.find((item) => String(item.id) === String(id))
+  if (!tenant) return
+  if (!isLocal && shopHostSlug) {
+    window.location.assign(shopAdminUrl(tenant.slug, window.location.pathname + window.location.search))
+    return
+  }
+  selectedTenantId.value = String(id)
+}
 async function loadTenants() {
   loadingTenants.value = true
   tenantError.value = ''
   try {
     tenants.value = await api.listTenants(adminToken.value)
-    if (!tenants.value.some((tenant) => String(tenant.id) === String(selectedTenantId.value))) {
+    if (shopHostSlug) {
+      const hostTenant = tenants.value.find((tenant) => tenant.slug === shopHostSlug)
+      if (!hostTenant) {
+        tenantError.value = 'adminNoPermission'
+        return
+      }
+      selectedTenantId.value = String(hostTenant.id)
+    } else if (!tenants.value.some((tenant) => String(tenant.id) === String(selectedTenantId.value))) {
       selectedTenantId.value = tenants.value[0] ? String(tenants.value[0].id) : ''
     }
   } catch (error) {
@@ -94,7 +111,7 @@ onMounted(loadTenants)
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
           <span class="shop-label">{{ $t('adminCurrentShop') }}</span>
-          <select v-if="tenants.length > 1" v-model="selectedTenantId" class="shop-name shop-select" :aria-label="$t('adminCurrentShop')">
+          <select v-if="tenants.length > 1" :value="selectedTenantId" class="shop-name shop-select" :aria-label="$t('adminCurrentShop')" @change="switchShop($event.target.value)">
             <option v-for="tenant in tenants" :key="tenant.id" :value="String(tenant.id)">{{ tenant.name }}</option>
           </select>
           <span v-else class="shop-name">{{ loadingTenants ? $t('adminLoading') : selectedTenant?.name || $t('adminNoShops') }}</span>
