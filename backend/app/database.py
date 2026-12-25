@@ -28,7 +28,14 @@ def build_connect_args(config):
         return {}
     if ca_file and not ca_file.is_absolute():
         ca_file = BASE_DIR / ca_file
-    context = ssl.create_default_context(cafile=str(ca_file) if ca_file else None, cadata=ca_pem or None)
+    context = ssl.create_default_context()
+    if ca_file:
+        context.load_verify_locations(cafile=str(ca_file))
+    if ca_pem:
+        context.load_verify_locations(cadata=ca_pem)
+    bundled_ca = BASE_DIR / "isrgrootx1.pem"
+    if bundled_ca.is_file():
+        context.load_verify_locations(cafile=str(bundled_ca))
     return {"ssl": context}
 
 

@@ -25,12 +25,19 @@ class DatabaseTlsTests(unittest.TestCase):
     def test_relative_ca_file_is_resolved_from_backend(self):
         with patch("app.database.ssl.create_default_context") as create_context:
             build_connect_args(config(enabled=True, ca_file=Path("certs/aiven-ca.pem")))
-        create_context.assert_called_once_with(cafile=str(BASE_DIR / "certs/aiven-ca.pem"), cadata=None)
+        create_context.assert_called_once_with()
+        create_context.return_value.load_verify_locations.assert_any_call(cafile=str(BASE_DIR / "certs/aiven-ca.pem"))
 
     def test_pem_is_passed_to_ssl_context(self):
         with patch("app.database.ssl.create_default_context") as create_context:
             build_connect_args(config(enabled=True, ca_pem="test-pem"))
-        create_context.assert_called_once_with(cafile=None, cadata="test-pem")
+        create_context.assert_called_once_with()
+        create_context.return_value.load_verify_locations.assert_any_call(cadata="test-pem")
+
+    def test_bundled_tidb_root_ca_is_loaded(self):
+        with patch("app.database.ssl.create_default_context") as create_context:
+            build_connect_args(config(enabled=True))
+        create_context.return_value.load_verify_locations.assert_any_call(cafile=str(BASE_DIR / "isrgrootx1.pem"))
 
     def test_ca_cannot_silently_be_ignored_or_ambiguous(self):
         with self.assertRaisesRegex(ValueError, "DB_SSL_ENABLED"):
