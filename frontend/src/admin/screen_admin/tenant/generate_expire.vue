@@ -13,7 +13,8 @@ const customExpiryDate = ref('')
 const busy = ref(false)
 const message = ref('')
 const error = ref('')
-const selectedTenant = computed(() => tenants.value.find(tenant => String(tenant.id) === selectedTenantId.value))
+const renewableTenants = computed(() => tenants.value.filter(tenant => !tenant.never_expires))
+const selectedTenant = computed(() => renewableTenants.value.find(tenant => String(tenant.id) === selectedTenantId.value))
 const accessStatus = computed(() => selectedTenant.value?.access_status || 'expired')
 const isPermanent = computed(() => Boolean(selectedTenant.value?.never_expires))
 function parseUtc(value) {
@@ -33,7 +34,7 @@ const minExpiryDate = computed(() => {
   return dateInputValue(accessUntil.value && accessUntil.value > today ? accessUntil.value : today)
 })
 
-watch(tenants, values => {
+watch(renewableTenants, values => {
   if (!values.some(tenant => String(tenant.id) === selectedTenantId.value)) {
     selectedTenantId.value = values.length ? String(values[0].id) : ''
   }
@@ -84,14 +85,6 @@ async function generateExpiry() {
 
 <template>
   <section class="expiry-page">
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">{{ $t('adminPanel') }}</p>
-        <h1>{{ $t('generateExpireTitle') }}</h1>
-        <p class="description">{{ $t('generateExpireHelp') }}</p>
-      </div>
-    </header>
-
     <div v-if="adminUser?.role !== 'developer'" class="notice error" role="alert">{{ $t('adminNoPermission') }}</div>
     <form v-else class="expiry-card" @submit.prevent="generateExpiry">
       <div class="form-heading">
@@ -101,17 +94,19 @@ async function generateExpiry() {
         <div><h2>{{ $t('generateExpireTitle') }}</h2><p>{{ $t('generateExpirePaymentNote') }}</p></div>
       </div>
 
-      <label class="field">
+      <label v-if="renewableTenants.length" class="field">
         <span>{{ $t('adminShops') }}</span>
-        <select v-model="selectedTenantId" required :disabled="!tenants.length || busy">
-          <option v-for="tenant in tenants" :key="tenant.id" :value="String(tenant.id)">{{ tenant.name }} · {{ tenant.slug }}</option>
+        <select v-model="selectedTenantId" required :disabled="busy">
+          <option v-for="tenant in renewableTenants" :key="tenant.id" :value="String(tenant.id)">{{ tenant.name }} · {{ tenant.slug }} — {{ $t({ trial: 'planTrial', monthly: 'planMonthly', forever: 'planForever' }[tenant.plan] || 'planTrial') }}</option>
         </select>
       </label>
+      <p v-else class="notice">{{ $t('noRenewableShops') }}</p>
 
       <div v-if="selectedTenant" class="current-access">
         <span>{{ $t('currentAccessUntil') }}</span>
         <strong>{{ isPermanent ? $t('neverExpires') : accessUntil?.toLocaleString() }}</strong>
         <span class="status-pill" :class="{ expired: accessStatus === 'expired' }">{{ $t(accessStatus === 'active' ? 'adminActive' : 'adminExpired') }}</span>
+        <span class="status-pill" :class="'plan-' + selectedTenant.plan">{{ $t({ trial: 'planTrial', monthly: 'planMonthly', forever: 'planForever' }[selectedTenant.plan] || 'planTrial') }}</span>
       </div>
 
       <label v-if="!isPermanent" class="field">
@@ -151,12 +146,12 @@ async function generateExpiry() {
 </template>
 
 <style scoped>
-.expiry-page { max-width: 980px; margin: 0 auto; }
+.expiry-page { max-width: 620px; margin: 0 auto; }
 .page-heading { margin-bottom: 26px; }
 .eyebrow { margin: 0 0 6px; color: #688977; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 h1 { margin: 0; color: #20382a; font-size: clamp(1.65rem, 3vw, 2rem); letter-spacing: -.03em; }
 .description { max-width: 620px; margin: 8px 0 0; color: #718178; line-height: 1.5; }
-.expiry-card { width: min(100%, 620px); padding: clamp(22px, 4vw, 34px); border: 1px solid #e0e9e1; border-radius: 16px; background: #fff; box-shadow: 0 12px 36px rgb(37 72 47 / 6%); }
+.expiry-card { width: 100%; padding: clamp(22px, 4vw, 34px); border: 1px solid #e0e9e1; border-radius: 16px; background: #fff; box-shadow: 0 12px 36px rgb(37 72 47 / 6%); }
 .form-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
 .form-heading h2 { margin: 0; color: #263b2e; font-size: 1.1rem; }
 .form-heading p { margin: 5px 0 0; color: #718178; font-size: .875rem; line-height: 1.5; }
@@ -171,7 +166,7 @@ h1 { margin: 0; color: #20382a; font-size: clamp(1.65rem, 3vw, 2rem); letter-spa
 .current-access { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin-top: 18px; padding: 13px 14px; border: 1px solid #e8eee8; border-radius: 10px; background: #f8faf8; color: #718178; font-size: .825rem; }
 .current-access strong { color: #263b2e; font-weight: 650; }
 .status-pill { padding: 4px 8px; border-radius: 999px; color: #27623b; background: #eaf5ec; font-size: .75rem; font-weight: 700; }
-.status-pill.expired { color: #767d77; background: #f0f2f0; }
+.status-pill.expired { color: #767d77; background: #f0f2f0; }.status-pill.plan-trial { color: #76551b; background: #fff4dd; }.status-pill.plan-monthly { color: #1d4f7a; background: #e8f2fb; }.status-pill.plan-forever { color: #27623b; background: #dff3e4; }
 .notice { margin: 16px 0 0; font-size: .875rem; line-height: 1.5; }
 .notice.error { color: #a72f2f; }
 .notice.success { color: #285e3f; }

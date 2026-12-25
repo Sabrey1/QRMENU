@@ -31,6 +31,9 @@ def register(db: Session, data: RegisterRequest, *, approved: bool = False):
         try:
             db.flush()
             tenant = add_for_owner(db, TenantCreate(name=data.name, currency_code=data.currency_code), user)
+            tenant.plan = {"free": "trial", "monthly": "monthly", "lifetime": "forever"}[data.plan]
+            if data.plan == "lifetime":
+                tenant.never_expires = True
             db.flush()
             db.commit()
             db.refresh(user)

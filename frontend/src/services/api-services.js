@@ -102,6 +102,9 @@ export const api = {
   listMembers(tenantId, token) {
     return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/members`, { token })
   },
+  createMemberAccount(tenantId, data, token) {
+    return apiRequest(`/tenants/${encodeURIComponent(tenantId)}/members/accounts`, { method: 'POST', body: data, token })
+  },
   updateTemplate(tenantId, displayTemplate, token) {
     return apiRequest(`/tenants/${encodeURIComponent(tenantId)}`, {
       method: 'PATCH', token, body: { display_template: displayTemplate },

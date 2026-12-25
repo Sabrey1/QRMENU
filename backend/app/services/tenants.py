@@ -19,6 +19,11 @@ from app.services.common import commit
 RESERVED_SLUGS = {"www", "api", "admin", "app", "mail", "ftp", "support"}
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 MAX_SHOPS_PER_USER = 2
+PREMIUM_PLANS = frozenset({"monthly", "forever"})
+
+
+def has_unlimited_plan(tenant: Tenant) -> bool:
+    return tenant.never_expires or tenant.plan in PREMIUM_PLANS
 
 
 def validate_slug(slug: str) -> str:
@@ -88,14 +93,24 @@ def add_for_owner(db: Session, data: TenantCreate, user: User) -> Tenant:
     values = data.model_dump()
     values["slug"] = validate_slug(data.slug) if data.slug is not None else generate_slug(db, data.name)
     ensure_slug_available(db, values["slug"])
-    if user.role != "developer":
-        owned = db.scalar(select(func.count()).select_from(Tenant_Member).where(
-            Tenant_Member.user_id == user.id, Tenant_Member.role == "owner"
-        ))
-        if owned >= MAX_SHOPS_PER_USER:
-            raise HTTPException(status_code=409, detail=f"Shop limit reached: maximum {MAX_SHOPS_PER_USER} shops per account")
+    premium_plan = None
+    premium_paid_until = None
     trial_start = datetime.now(timezone.utc).replace(tzinfo=None)
-    tenant = Tenant(**values, trial_started_at=trial_start, trial_ends_at=trial_start + timedelta(days=30))
+    if user.role != "developer":
+        owned_tenants = list(db.scalars(select(Tenant).join(Tenant_Member, Tenant.id == Tenant_Member.tenant_id).where(
+            Tenant_Member.user_id == user.id, Tenant_Member.role == "owner"
+        )))
+        premium = [tenant for tenant in owned_tenants if has_access(tenant, trial_start) and has_unlimited_plan(tenant)]
+        if any(tenant.never_expires or tenant.plan == "forever" for tenant in premium):
+            premium_plan = "forever"
+        elif premium:
+            premium_plan = "monthly"
+            premium_paid_until = max(tenant.paid_until for tenant in premium)
+        elif len(owned_tenants) >= MAX_SHOPS_PER_USER:
+            raise HTTPException(status_code=409, detail=f"Shop limit reached: maximum {MAX_SHOPS_PER_USER} shops per account")
+    tenant = Tenant(**values, plan=premium_plan or "trial", never_expires=premium_plan == "forever", trial_started_at=trial_start, trial_ends_at=trial_start + timedelta(days=30))
+    if premium_paid_until is not None:
+        tenant.paid_until = premium_paid_until
     db.add(tenant)
     db.flush()
     db.add(Tenant_Member(tenant_id=tenant.id, user_id=user.id, role="owner"))
@@ -137,6 +152,7 @@ def update(db: Session, tenant: Tenant, data: TenantUpdate) -> Tenant:
 def generate_expire(db: Session, tenant: Tenant, data: TenantExpiryGenerate) -> Tenant:
     if data.forever:
         tenant.never_expires = True
+        tenant.plan = "forever"
         commit(db)
         db.refresh(tenant)
         return tenant
@@ -158,6 +174,7 @@ def generate_expire(db: Session, tenant: Tenant, data: TenantExpiryGenerate) -> 
         day = min(starts_from.day, calendar.monthrange(year, month)[1])
         tenant.paid_until = starts_from.replace(year=year, month=month, day=day)
     tenant.never_expires = False
+    tenant.plan = "monthly"
     commit(db)
     db.refresh(tenant)
     return tenant

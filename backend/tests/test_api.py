@@ -23,6 +23,8 @@ from app.services import auth
 from bootstrap_user import bootstrap_first_user
 from main import app, create_app
 
+_next_client_ip = 100
+
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -46,7 +48,9 @@ class ApiTests(unittest.TestCase):
                 yield session
 
         app.dependency_overrides[get_db] = override_db
-        self.client = TestClient(app)
+        global _next_client_ip
+        _next_client_ip += 1
+        self.client = TestClient(app, client=(f"198.51.100.{_next_client_ip}", 5000))
 
     def tearDown(self):
         self.client.close()
@@ -54,11 +58,14 @@ class ApiTests(unittest.TestCase):
         self.engine.dispose()
         settings.secret_key = self.original_secret
 
-    def register_and_login(self, email):
-        response = self.client.post("/api/auth/register", headers=self.bootstrap, json={"name": "Test", "email": email, "password": "password123"})
+    def register_and_login(self, email, plan="free"):
+        response = self.client.post("/api/auth/register", headers=self.bootstrap, json={"name": "Test", "email": email, "password": "password123", "plan": plan})
         self.assertEqual(response.status_code, 201, response.text)
         self.assertNotIn("password_hash", response.json())
         user_id = response.json()["id"]
+        with next(self.client.app.dependency_overrides[get_db]()) as db:
+            db.get(User, user_id).is_approved = True
+            db.commit()
         shop_slug = response.json()["tenant"]["slug"]
         response = self.client.post("/api/auth/login", json={"email": email, "password": "password123", "shop_slug": shop_slug})
         self.assertEqual(response.status_code, 200, response.text)
@@ -85,7 +92,7 @@ class ApiTests(unittest.TestCase):
                     self.assertEqual(client.request(method, "/test-write", headers={"Authorization": f"Bearer {expired}"}).status_code, 401)
                     self.assertEqual(client.request(method, "/test-write", headers=self.bootstrap).status_code, 200)
             for prefix in ("/api", "/v1/api"):
-                self.assertEqual(client.post(prefix + "/auth/register", json={}).status_code, 401)
+                self.assertEqual(client.post(prefix + "/auth/register", json={}).status_code, 422)
                 self.assertEqual(client.post(prefix + "/auth/register", headers=self.bootstrap, json={}).status_code, 422)
                 self.assertEqual(client.post(prefix + "/auth/login", json={}).status_code, 422)
 
@@ -253,6 +260,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(full.status_code, 409)
         self.assertIn("Shop member limit reached", full.json()["detail"])
 
+    def test_premium_plans_have_no_shop_or_member_limits(self):
+        for plan, expected_plan, email in (
+            ("monthly", "monthly", "monthly-unlimited@example.com"),
+            ("lifetime", "forever", "forever-unlimited@example.com"),
+        ):
+            with self.subTest(plan=plan):
+                _, owner = self.register_and_login(email, plan=plan)
+                first = self.client.get("/v1/api/tenants", headers=owner).json()[0]
+                self.assertEqual(first["plan"], expected_plan)
+                second = self.client.post("/v1/api/tenants", headers=owner, json={"name": f"{plan} second", "currency_code": "USD"})
+                self.assertEqual(second.status_code, 201, second.text)
+                self.assertEqual(second.json()["plan"], expected_plan)
+                third = self.client.post("/v1/api/tenants", headers=owner, json={"name": f"{plan} third", "currency_code": "USD"})
+                self.assertEqual(third.status_code, 201, third.text)
+                self.assertEqual(third.json()["plan"], expected_plan)
+                if plan == "lifetime":
+                    self.assertTrue(third.json()["never_expires"])
+                base = f"/v1/api/tenants/{first['id']}/members/accounts"
+                for index in range(4):
+                    response = self.client.post(base, headers=owner, json={
+                        "tenant_id": first["id"], "name": f"Staff {index}",
+                        "email": f"{plan}-staff-{index}@example.com", "password": "password123", "role": "member",
+                    })
+                    self.assertEqual(response.status_code, 201, response.text)
+
     def test_generated_shop_domains(self):
         _, owner = self.register_and_login("domains@example.com")
         _, other_owner = self.register_and_login("domains2@example.com")
@@ -289,6 +321,10 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(second.status_code, 201, second.text)
             self.assertEqual(second.json()["tenant"]["slug"], "sabrey-2")
             self.assertEqual(second.json()["tenant"]["currency_code"], "USD")
+            self.assertFalse(first.json()["is_approved"])
+            with next(self.client.app.dependency_overrides[get_db]()) as db:
+                db.get(User, first.json()["id"]).is_approved = True
+                db.commit()
             login = client.post("/v1/api/auth/login", json={"email": body["email"], "password": body["password"], "shop_slug": tenant["slug"]})
             self.assertEqual(login.status_code, 200, login.text)
             headers = {"Authorization": "Bearer " + login.json()["access_token"]}
@@ -303,6 +339,33 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(make_qr.call_args.args[0], "https://sabrey.sabrey.xyz")
             self.assertEqual(client.get(f"/v1/api/tenants/{second.json()['tenant']['id']}/qr-code", headers=headers).status_code, 404)
             self.assertEqual(client.post("/v1/api/auth/register", headers=self.bootstrap, json=body).status_code, 409)
+
+    def test_lifetime_registration_grants_permanent_access(self):
+        with TestClient(app, client=("198.51.100.53", 5000)) as client:
+            lifetime = client.post("/v1/api/auth/register", headers=self.bootstrap, json={
+                "name": "Lifetime Shop", "email": "lifetime@example.com", "password": "password123", "plan": "lifetime",
+            })
+            self.assertEqual(lifetime.status_code, 201, lifetime.text)
+            tenant = lifetime.json()["tenant"]
+            self.assertTrue(tenant["never_expires"])
+            self.assertEqual(tenant["access_status"], "active")
+            self.assertEqual(tenant["plan"], "forever")
+            default = client.post("/v1/api/auth/register", headers=self.bootstrap, json={
+                "name": "Free Shop", "email": "free@example.com", "password": "password123",
+            })
+            self.assertEqual(default.status_code, 201, default.text)
+            self.assertFalse(default.json()["tenant"]["never_expires"])
+            self.assertEqual(default.json()["tenant"]["plan"], "trial")
+            monthly = client.post("/v1/api/auth/register", headers=self.bootstrap, json={
+                "name": "Monthly Shop", "email": "monthly@example.com", "password": "password123", "plan": "monthly",
+            })
+            self.assertEqual(monthly.status_code, 201, monthly.text)
+            self.assertEqual(monthly.json()["tenant"]["plan"], "monthly")
+            self.assertFalse(monthly.json()["tenant"]["never_expires"])
+            invalid = client.post("/v1/api/auth/register", headers=self.bootstrap, json={
+                "name": "Bad Plan", "email": "badplan@example.com", "password": "password123", "plan": "unknown",
+            })
+            self.assertEqual(invalid.status_code, 422)
 
     def test_registration_rolls_back_user_when_shop_creation_fails(self):
         with TestClient(app, client=("198.51.100.51", 5000)) as client:

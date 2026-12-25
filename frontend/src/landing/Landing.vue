@@ -22,6 +22,36 @@ const features = [
   { icon: 'spark', title: 'Made to feel like you', text: 'Choose a menu template and bring your brand to the table.' },
   { icon: 'globe', title: 'A little more welcoming', text: 'An interface in English and Khmer helps more guests feel at home.' },
 ]
+const plans = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: '$0',
+    period: 'for 1 month',
+    description: 'Try every core menu feature free for your first month.',
+    features: ['Digital QR menu', 'All 3 menu templates', 'English & Khmer interface', 'Up to 2 shops', 'Up to 3 team members per shop'],
+    cta: 'Start free',
+  },
+  {
+    id: 'monthly',
+    name: 'Monthly',
+    price: '$5',
+    period: 'per month',
+    description: 'Keep your menu online and fresh for one simple monthly price.',
+    features: ['Everything in Free', 'Unlimited shops', 'Unlimited team members', 'Excel import & export', 'QR code download'],
+    cta: 'Choose monthly',
+    featured: true,
+  },
+  {
+    id: 'lifetime',
+    name: 'Lifetime',
+    price: '$50',
+    period: 'one-time · forever',
+    description: 'Pay once and keep your digital menu for good.',
+    features: ['Everything in Monthly', 'One-time payment', 'Lifetime access', 'Priority Telegram support'],
+    cta: 'Get lifetime',
+  },
+]
 const questions = [
   { q: 'What is a QR menu?', a: 'It is a digital version of your menu that guests can open on their phone by scanning a QR code.' },
   { q: 'Can I update my menu later?', a: 'Yes. You can manage your menu items, categories and banners from your shop account.' },
@@ -56,7 +86,7 @@ onMounted(() => {
       }
     }
   }, { threshold: 0, rootMargin: '0px 0px -40px 0px' })
-  document.querySelectorAll('.section-heading, .feature, .preview-copy, .preview-stage, .step, .story-media, .story-copy, .faq-intro, .faq-list, .contact-section').forEach((element) => {
+  document.querySelectorAll('.section-heading, .feature, .pricing-card, .preview-copy, .preview-stage, .step, .story-media, .story-copy, .faq-intro, .faq-list, .contact-section').forEach((element) => {
     if (element.getBoundingClientRect().top < window.innerHeight) return
     element.classList.add('reveal-on-scroll', 'reveal-pending')
     revealObserver.observe(element)
@@ -81,11 +111,11 @@ onUnmounted(() => {
     <header class="site-header" @keydown.esc="closeMobileMenu">
       <div class="header-inner wrap">
         <a class="brand" href="#top" aria-label="Emenu Hub home"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a>
-        <nav class="desktop-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></nav>
-        <div class="header-actions"><a class="login-link" :href="`${menuAppUrl}/login`">Log in</a><a class="button button-dark header-cta" :href="`${menuAppUrl}/register`">Register</a><a class="button button-outline header-cta" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div>
+        <nav class="desktop-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></nav>
+        <div class="header-actions"><a class="login-link" :href="`${menuAppUrl}/login`">Log in</a><a class="button button-dark header-cta" href="#pricing">Register</a><a class="button button-outline header-cta" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a></div>
         <div class="mobile-actions"><a class="button button-dark mobile-demo" href="https://demo.sabrey.xyz/" target="_blank" rel="noopener noreferrer">Demo</a><button ref="mobileToggle" class="mobile-toggle" type="button" :aria-expanded="menuOpen" aria-controls="mobile-nav" :aria-label="menuOpen ? 'Close menu' : 'Open menu'" @click="menuOpen = !menuOpen"><span></span><span></span></button></div>
       </div>
-      <nav v-show="menuOpen" id="mobile-nav" class="mobile-nav wrap" aria-label="Mobile navigation"><a href="#features" @click="menuOpen = false">Features</a><a href="#how-it-works" @click="menuOpen = false">How it works</a><a href="#preview" @click="menuOpen = false">Menu preview</a><a href="#faq" @click="menuOpen = false">FAQs</a><a href="#contact" @click="menuOpen = false">Contact</a><a :href="`${menuAppUrl}/login`">Log in</a><a :href="`${menuAppUrl}/register`" @click="menuOpen = false">Register</a></nav>
+      <nav v-show="menuOpen" id="mobile-nav" class="mobile-nav wrap" aria-label="Mobile navigation"><a href="#features" @click="menuOpen = false">Features</a><a href="#pricing" @click="menuOpen = false">Pricing</a><a href="#how-it-works" @click="menuOpen = false">How it works</a><a href="#preview" @click="menuOpen = false">Menu preview</a><a href="#faq" @click="menuOpen = false">FAQs</a><a href="#contact" @click="menuOpen = false">Contact</a><a :href="`${menuAppUrl}/login`">Log in</a><a href="#pricing" @click="menuOpen = false">Register</a></nav>
     </header>
 
     <main id="top" tabindex="-1">
@@ -110,6 +140,8 @@ onUnmounted(() => {
       <div class="trust-strip"><div class="wrap trust-inner"><span class="trust-lead">A better experience for</span><span>Restaurants</span><i></i><span>Cafés</span><i></i><span>Retail shops</span><i></i><span>And more</span><span class="trust-end">GOOD FOR BUSINESS. GREAT FOR GUESTS.</span></div></div>
       <section id="features" class="section wrap feature-section"><div class="section-heading split-heading"><div><span class="eyebrow"><span class="eyebrow-dot"></span> THOUGHTFULLY SIMPLE</span><h2>Everything your menu needs.<br><span>Nothing it doesn’t.</span></h2></div><p>From the first scan to the last look, make it easier for guests to discover what you do best.</p></div><div class="feature-grid"><article v-for="feature in features" :key="feature.title" class="feature"><span class="feature-icon"><svg><use :href="`#icon-${feature.icon}`"/></svg></span><h3>{{ feature.title }}</h3><p>{{ feature.text }}</p></article></div></section>
 
+      <section id="pricing" class="section wrap pricing-section" aria-labelledby="pricing-title"><div class="section-heading centered"><h2 id="pricing-title">Pick the plan<br>that fits your shop.</h2><p>Start with one month free. Stay monthly, or pay once and keep it forever.</p></div><div class="pricing-grid"><article v-for="plan in plans" :key="plan.name" class="pricing-card" :class="{ featured: plan.featured }"><div class="pricing-card-head"><h3>{{ plan.name }}</h3><span v-if="plan.featured" class="pricing-badge">Most popular</span></div><div class="pricing-price"><strong>{{ plan.price }}</strong><span>{{ plan.period }}</span></div><p class="pricing-description">{{ plan.description }}</p><ul class="pricing-features"><li v-for="feature in plan.features" :key="feature"><svg><use href="#icon-check"/></svg>{{ feature }}</li></ul><a class="button" :class="plan.featured ? 'button-lime' : 'button-dark'" :href="`${menuAppUrl}/register?plan=${plan.id}`">{{ plan.cta }}</a></article></div></section>
+
       <section id="preview" class="preview-section"><div class="wrap preview-layout"><div class="preview-copy"><span class="eyebrow light-eyebrow"><span class="eyebrow-dot"></span> A LITTLE LOOK AROUND</span><h2>Meet your menu’s<br><em>new look.</em></h2><p>Your menu should feel like an extension of your space. Give customers an easy way to browse, discover, and find their next favorite.</p><ul class="check-list"><li><svg><use href="#icon-check"/></svg> Clean, mobile-friendly layouts</li><li><svg><use href="#icon-check"/></svg> Categories that are easy to explore</li><li><svg><use href="#icon-check"/></svg> Your products, prices and personality</li></ul><a href="#how-it-works" class="text-link">See how it works <span>+</span></a></div><div class="preview-stage"><div class="browser-window"><div class="browser-top"><span class="browser-dots"><i></i><i></i><i></i></span><div>yourshop.sabrey.xyz</div><span class="browser-square">□</span></div><div class="demo-menu"><div class="demo-header"><span class="demo-logo">S</span><div><strong>The Good Table</strong><small>GOOD FOOD, GOOD COMPANY</small></div><span class="demo-language">EN⌄</span></div><MediaFrame :media="media.menuBanner" label="A little something for everyone" class="demo-banner" /><div class="demo-content"><div class="demo-category-nav" aria-label="Preview categories"><button v-for="category in categories" :key="category" type="button" :class="{ active: selectedCategory === category }" :aria-pressed="selectedCategory === category" @click="selectedCategory = category">{{ category }}</button></div><div class="demo-title"><div><small>MADE WITH CARE</small><h3>{{ selectedCategory === 'All' ? 'Our favorites' : selectedCategory }}</h3></div><span>✳</span></div><div class="demo-items"><article v-for="item in visibleItems" :key="item.name" class="demo-item"><MediaFrame :class="['demo-item-photo', item.color]" :media="item.media" /><div><strong>{{ item.name }}</strong><small>{{ item.detail }}</small><b>{{ item.price }}</b></div></article></div></div></div></div><div class="preview-badge"><span>✳</span> MADE TO BE SHARED</div></div></div></section>
 
       <section id="how-it-works" class="section wrap how-section"><div class="section-heading centered"><span class="eyebrow"><span class="eyebrow-dot"></span> NICE AND EASY</span><h2>From your kitchen<br>to their screen.</h2><p>Getting your menu in front of your guests can be refreshingly simple.</p></div><div class="steps-grid"><article class="step"><div class="step-art step-art-one"><div class="mini-window"><span></span><span></span><span></span><div><i></i><i></i><i></i></div></div><div class="mini-plus">+</div></div><div class="step-label">01 / MAKE IT YOURS</div><h3>Build your menu</h3><p>Add your shop details, categories, items, and prices in one place.</p></article><article class="step"><div class="step-art step-art-two"><div class="template-stack"><div></div><div></div><div><span>YOUR<br>MENU.</span><i>✳</i></div></div></div><div class="step-label">02 / FIND YOUR LOOK</div><h3>Choose a style</h3><p>Pick a template that feels right at home with your business.</p></article><article class="step"><div class="step-art step-art-three"><div class="qr-paper"><svg><use href="#icon-qr"/></svg><span>SCAN ME</span></div><div class="scan-ring"></div></div><div class="step-label">03 / SHARE IT</div><h3>Let guests scan</h3><p>Share your menu’s QR code and let your guests explore on their phones.</p></article></div></section>
@@ -122,7 +154,7 @@ onUnmounted(() => {
       </section>
     </main>
 
-    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a :href="`${menuAppUrl}/register`">Register</a><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Emenu Hub. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
+    <footer class="footer wrap"><div class="footer-top"><div><a class="brand" href="#top"><span class="brand-icon"><i></i><i></i><i></i><i></i></span><span>Emenu Hub</span></a><p>Good things start at the table.</p></div><div class="footer-links"><div><strong>EXPLORE</strong><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#how-it-works">How it works</a><a href="#preview">Menu preview</a></div><div><strong>GET STARTED</strong><a href="#pricing">Register</a><a :href="`${menuAppUrl}/login`">Log in</a><a href="#faq">FAQs</a><a href="#contact">Contact</a></div></div></div><div class="footer-bottom"><span>© {{ new Date().getFullYear() }} Emenu Hub. All rights reserved.</span><span>MADE FOR GOOD TASTE <b>✳</b></span></div></footer>
     <Transition name="back-top"><button v-if="showScrollTop" class="scroll-top" type="button" aria-label="Scroll to top" @click="scrollToTop"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button></Transition>
   </div>
 </template>

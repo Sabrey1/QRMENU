@@ -49,7 +49,9 @@ onMounted(loadUsers)
   <section class="pending-page">
     <header class="page-heading">
       <h1>{{ $t('pendingUsers') }}</h1>
-      <button type="button" :disabled="loading" @click="loadUsers">{{ $t('tryAgain') }}</button>
+      <button type="button" class="refresh-button" :disabled="loading" :aria-label="$t('refresh')" :title="$t('refresh')" @click="loadUsers">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </header>
     <p v-if="message" class="success" role="status">{{ $t(message) }}</p>
     <p v-if="error" class="error" role="alert">{{ $t(error) }}</p>
@@ -80,6 +82,8 @@ onMounted(loadUsers)
 h1 { margin: 0; color: #20382a; font-size: clamp(1.65rem, 3vw, 2rem); }
 .page-heading button, .approve-cell button { padding: 9px 14px; border: 1px solid #285a42; border-radius: 8px; color: #fff; background: #285a42; font: inherit; font-weight: 650; cursor: pointer; }
 .page-heading button:disabled, .approve-cell button:disabled { cursor: wait; opacity: .6; }
+.page-heading .refresh-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; }
+.refresh-button svg { width: 20px; height: 20px; }
 .list-card { overflow: hidden; border: 1px solid #e0e9e1; border-radius: 13px; background: #fff; box-shadow: 0 4px 18px rgb(37 72 47 / 3%); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem; }

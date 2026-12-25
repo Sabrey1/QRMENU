@@ -29,8 +29,7 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
     supabase_banner_bucket: str = "BannerImage"
     supabase_menu_items_bucket: str = "MenuItems"
-    # enable_docs: bool = False
-    enable_docs: bool = True
+    enable_docs: bool = False
     # Comma-separated CIDRs of reverse proxies whose forwarded headers are trusted.
     # Leave empty unless the app sits behind a proxy you control.
     trusted_proxy_ips: str = ""

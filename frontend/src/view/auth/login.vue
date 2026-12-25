@@ -11,6 +11,7 @@ import '../../settings'
 const { locale } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const router = useRouter()
+const plan = computed(() => ['free', 'monthly', 'lifetime'].includes(route.query.plan) ? route.query.plan : 'free')
 const email = ref('')
 const password = ref('')
 const name = ref('')
@@ -55,7 +56,7 @@ async function signIn() {
   busy.value = true
   try {
     if (isRegister.value && !registered.value) {
-      const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: 'KHR' })
+      const created = await api.register({ name: name.value.trim(), email: email.value.trim(), password: password.value, currency_code: 'KHR', plan: plan.value })
       requestedShop.value = created.tenant.slug
       registered.value = true
       password.value = ''

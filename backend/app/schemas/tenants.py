@@ -42,6 +42,7 @@ class TenantExpiryGenerate(Schema):
 
 class TenantRead(TenantCreate):
     id: int
+    plan: str
     never_expires: bool
     trial_started_at: datetime
     trial_ends_at: datetime

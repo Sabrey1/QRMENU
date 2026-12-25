@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field, SecretStr, field_validator
 
 from app.schemas.base import Schema
@@ -16,6 +18,7 @@ class RegisterRequest(Schema):
     email: str = Field(min_length=3, max_length=255)
     password: SecretStr = Field(min_length=8, max_length=128)
     currency_code: str = Field(default="KHR", pattern=r"^[A-Z]{3}$")
+    plan: Literal["free", "monthly", "lifetime"] = "free"
 
     @field_validator("name")
     @classmethod

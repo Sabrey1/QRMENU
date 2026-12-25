@@ -39,6 +39,16 @@ TLS verifies both the server certificate and hostname. For Render, set `DB_SSL_E
 
 All POST, PUT, PATCH, and DELETE endpoints require a valid bearer token, except `POST /v1/api/auth/login` (and its legacy `/api/auth/login` equivalent). Registration also requires a token. For a new, empty database, run `.\.venv\Scripts\python.exe bootstrap_user.py` from the backend directory after applying migrations. The command prompts for the first owner's details and refuses to run when a user already exists. Existing installations can use their existing account.
 
+### Developer seeder
+
+To create or update a global developer account for local development, run from the backend directory after applying migrations:
+
+```powershell
+.\.venv\Scripts\python.exe -m seeder.seed_dev_user
+```
+
+The default account is `dev@gmail.com` with password `developer@123` (name `dev`). Override them with `--name`, `--email`, and `--password`. Re-running updates the existing account's role, password, and active/approved state instead of creating a duplicate. Developer accounts do not need their own shop; they can manage all tenants from the admin panel. Re-running also removes the old seeded `Dev Shop` (`dev-shop`) if it is still owned by that developer. Change the default password anywhere this account is reachable by others.
+
 Visit http://127.0.0.1:8000/docs for request and response formats. A typical flow is:
 
 1. Log in with `POST /v1/api/auth/login` using an existing account's email, password, and the target shop's `shop_slug`. The account must be a member of that shop. Send the returned token as `Authorization: Bearer <access_token>` on management requests. In the API docs, use the **Authorize** button and enter the token.
@@ -47,7 +57,7 @@ Visit http://127.0.0.1:8000/docs for request and response formats. A typical flo
 4. Add categories and menu items under `/v1/api/tenants/{tenant_id}/categories` and `/v1/api/tenants/{tenant_id}/menu-items`. Their create request bodies include the same `tenant_id` as the URL.
 5. View the published menu at `GET /v1/api/public/menus/{slug}` (for example, `http://127.0.0.1:8000/v1/api/public/menus/shop`). No login is needed. Only active categories and active, available items appear. An unpublished or unknown shop returns 404.
 
-Tenant owners can manage existing registered users as `admin` or `member` under `/v1/api/tenants/{tenant_id}/members`. Owners and admins can manage categories and items; members can read them. A tenant owner cannot be removed or changed through these routes.
+Tenant owners and shop admins can view, add, and edit shop members as `admin` or `member` under `/v1/api/tenants/{tenant_id}/members`; removing members remains owner-only. Removing a member also deletes the linked user account when it has no other shop membership; accounts that still belong to another shop (or developer accounts) are kept. Owners and shop admins can create a new user account directly under the shop with `POST /v1/api/tenants/{tenant_id}/members/accounts`, providing `tenant_id`, `name`, `email`, `password`, and `role` (`admin` or `member`). The new account is approved immediately, belongs only to that shop, and does not get its own shop. Owners and admins can manage categories and items; members can read them. A tenant owner cannot be removed or changed through these routes.
 
 Tenants have a `display_template` field, defaulting to `default_template`. Owners and admins can set it when creating a tenant or update it using `PATCH /v1/api/tenants/{tenant_id}` with `{"display_template":"cosmetic_template"}`. It accepts 1–100 lowercase letters, digits, or underscores. The frontend supports `default_template`, `cosmetic_template`, and `cambodia_template` and falls back to `default_template` for unknown names. Additional templates must be registered in the frontend before they can be displayed.
 
